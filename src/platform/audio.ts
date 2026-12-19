@@ -1,6 +1,6 @@
 import { AUDIO, ENGINE } from '../config';
 
-type AudioCue = 'shift' | 'landing' | 'crash';
+type AudioCue = 'shift' | 'landing' | 'crash' | 'checkpoint' | 'finish' | 'timeout';
 
 export class AudioEngine {
   private context: AudioContext | null = null;
@@ -31,7 +31,14 @@ export class AudioEngine {
   }
 
   trigger(cue: string): void {
-    if (cue !== 'shift' && cue !== 'landing' && cue !== 'crash') return;
+    if (
+      cue !== 'shift'
+      && cue !== 'landing'
+      && cue !== 'crash'
+      && cue !== 'checkpoint'
+      && cue !== 'finish'
+      && cue !== 'timeout'
+    ) return;
     if (!this.ensureAudioGraph() || !this.context) return;
     const settings = cueSettings(cue);
     const oscillator = this.context.createOscillator();
@@ -76,5 +83,11 @@ function cueSettings(cue: AudioCue): { wave: OscillatorType; startHz: number; en
       return { wave: 'triangle', startHz: 390, endHz: 90, gain: 0.12 };
     case 'crash':
       return { wave: 'sawtooth', startHz: 150, endHz: 38, gain: 0.18 };
+    case 'checkpoint':
+      return { wave: 'triangle', startHz: 520, endHz: 780, gain: 0.11 };
+    case 'finish':
+      return { wave: 'triangle', startHz: 440, endHz: 880, gain: 0.16 };
+    case 'timeout':
+      return { wave: 'sawtooth', startHz: 320, endHz: 110, gain: 0.14 };
   }
 }

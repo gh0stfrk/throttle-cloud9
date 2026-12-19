@@ -1,6 +1,7 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import type { GameAssets } from '../assets/registry';
 import { CAMERA, DISPLAY } from '../config';
+import type { TrackDefinition } from '../sim/course';
 import type { Simulation, SimulationEvent, SimulationSnapshot } from '../sim/sim';
 import { BikeRig } from './bike-rig';
 import { FeedbackController, type FeedbackFrameState } from './feedback';
@@ -22,7 +23,7 @@ export class GameView {
   private readonly roadLayer: RoadLayer;
   private readonly effectsLayer = new Container();
   private readonly bikeRig: BikeRig;
-  private readonly hudLayer = new HudLayer();
+  private readonly hudLayer: HudLayer;
   private readonly simulation: Simulation;
   private readonly particles: DustParticle[] = [];
   readonly feedback = new FeedbackController();
@@ -40,8 +41,9 @@ export class GameView {
   ) {
     this.simulation = simulation;
     this.skyLayer = new SkyLayer(assets);
-    this.roadLayer = new RoadLayer(assets);
+    this.roadLayer = new RoadLayer(assets, simulation.track);
     this.bikeRig = new BikeRig(assets);
+    this.hudLayer = new HudLayer(simulation.track);
 
     this.worldLayer.addChild(
       this.roadLayer,
@@ -57,6 +59,12 @@ export class GameView {
     this.cameraInitialized = false;
     this.smoothZoom = CAMERA.baseZoom;
     this.lastFeedbackState = this.feedback.update(0);
+  }
+
+  setTrack(track: TrackDefinition): void {
+    this.roadLayer.setTrack(track);
+    this.hudLayer.setTrack(track);
+    this.reset();
   }
 
   toggleReducedMotion(): boolean {
@@ -96,6 +104,11 @@ export class GameView {
           this.spawnBurst(frontWheelPos.x, frontWheelPos.y - 0.25, 6, DISPLAY.palette.white);
         } else if (event === 'cleanLanding') {
           this.spawnBurst(snapshot.position.x, snapshot.position.y - 0.3, 12, DISPLAY.palette.amber);
+        } else if (event === 'checkpoint') {
+          this.spawnBurst(snapshot.position.x, snapshot.position.y + 0.6, 10, DISPLAY.palette.blue);
+        } else if (event === 'finish') {
+          this.spawnBurst(snapshot.position.x, snapshot.position.y + 0.8, 24, DISPLAY.palette.amber);
+          this.spawnBurst(snapshot.position.x, snapshot.position.y + 0.4, 16, DISPLAY.palette.blue);
         } else if (event === 'crash') {
           this.spawnBurst(snapshot.position.x, snapshot.position.y, 18, DISPLAY.palette.amber);
         }

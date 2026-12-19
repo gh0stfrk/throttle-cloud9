@@ -1,11 +1,9 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { DISPLAY, ENGINE, GAME_NAME } from '../config';
-import { COURSE_POINTS } from '../sim/course';
+import { TRACKS, type TrackDefinition } from '../sim/course';
 import type { SimulationEvent, SimulationSnapshot } from '../sim/sim';
 import { easeOutBack, type FeedbackFrameState } from './feedback';
 
-const COURSE_START_X = 6;
-const COURSE_FINISH_X = 435;
 const SPEED_LINE_COUNT = 14;
 
 interface StickerPopup {
@@ -23,6 +21,7 @@ interface SpeedLineNode {
 }
 
 export class HudLayer extends Container {
+  private track: TrackDefinition;
   private readonly speedLinesContainer = new Container();
   private readonly speedLines: SpeedLineNode[] = [];
   private readonly flashOverlay = new Graphics();
@@ -34,6 +33,9 @@ export class HudLayer extends Container {
 
   private readonly progressPanel = new Graphics();
   private readonly progressDot = new Graphics();
+  private readonly trackLabelText: Text;
+  private readonly scoreText: Text;
+  private readonly timerText: Text;
 
   private readonly telemetryPanel = new Graphics();
   private readonly speedValueText: Text;
@@ -58,8 +60,9 @@ export class HudLayer extends Container {
   private gearPopElapsed = 0;
   private elapsedSeconds = 0;
 
-  constructor() {
+  constructor(track: TrackDefinition = TRACKS[0]) {
     super();
+    this.track = track;
 
     this.titleText = new Text({
       text: GAME_NAME.toUpperCase(),
@@ -81,6 +84,40 @@ export class HudLayer extends Container {
         letterSpacing: 2,
       },
     });
+
+    this.trackLabelText = new Text({
+      text: `${track.name} · ${track.difficulty}`,
+      style: {
+        fill: DISPLAY.palette.mutedText,
+        fontFamily: '"Courier New", monospace',
+        fontSize: 12,
+        fontWeight: 'bold',
+        letterSpacing: 1.5,
+      },
+    });
+    this.trackLabelText.anchor.set(0.5, 0);
+
+    this.scoreText = new Text({
+      text: '0 PTS',
+      style: {
+        fill: DISPLAY.palette.amber,
+        fontFamily: 'Impact, "Arial Black", sans-serif',
+        fontSize: 28,
+        letterSpacing: 1.5,
+      },
+    });
+    this.scoreText.anchor.set(0, 0);
+
+    this.timerText = new Text({
+      text: '00.00s',
+      style: {
+        fill: DISPLAY.palette.white,
+        fontFamily: '"Courier New", monospace',
+        fontSize: 24,
+        fontWeight: 'bold',
+      },
+    });
+    this.timerText.anchor.set(1, 0);
 
     this.speedValueText = new Text({
       text: '0',
@@ -126,7 +163,7 @@ export class HudLayer extends Container {
     });
 
     this.controlsText = new Text({
-      text: 'W/↑ THROTTLE   S/↓ BRAKE   A/D LEAN   Q/E SHIFT   SPACE CLUTCH   M MODE   R RESTART   V MOTION   F1 DEBUG',
+      text: 'W/↑ THROTTLE   S/↓ BRAKE   A/D LEAN   Q/E SHIFT   M MODE   T TRACKS   L LEADERBOARD   R RESTART   V MOTION',
       style: {
         fill: DISPLAY.palette.white,
         fontFamily: '"Courier New", monospace',
@@ -156,6 +193,9 @@ export class HudLayer extends Container {
       this.modeText,
       this.progressPanel,
       this.progressDot,
+      this.trackLabelText,
+      this.scoreText,
+      this.timerText,
       this.telemetryPanel,
       this.rpmBarBg,
       this.rpmBarFill,
@@ -174,14 +214,28 @@ export class HudLayer extends Container {
     this.debugText.visible = false;
   }
 
+  setTrack(track: TrackDefinition): void {
+    this.track = track;
+    this.trackLabelText.text = `${track.name} · ${track.difficulty}`;
+    if (this.lastWidth > 0 && this.lastHeight > 0) {
+      this.layout(this.lastWidth, this.lastHeight);
+    }
+  }
+
   triggerEvents(events: readonly SimulationEvent[], width: number, height: number): void {
     for (const event of events) {
       if (event === 'cleanLanding') {
-        this.spawnSticker('CLEAN LANDING!', DISPLAY.palette.amber, width * 0.5, height * 0.24, -0.07);
+        this.spawnSticker('+250 CLEAN LANDING!', DISPLAY.palette.amber, width * 0.5, height * 0.24, -0.07);
       } else if (event === 'wheelie') {
-        this.spawnSticker('WHEELIE!', DISPLAY.palette.blue, width * 0.5, height * 0.24, 0.06);
+        this.spawnSticker('+150 WHEELIE!', DISPLAY.palette.blue, width * 0.5, height * 0.24, 0.06);
+      } else if (event === 'checkpoint') {
+        this.spawnSticker('+100 CHECKPOINT!', DISPLAY.palette.blue, width * 0.5, height * 0.22, -0.03);
+      } else if (event === 'finish') {
+        this.spawnSticker('FINISH!', DISPLAY.palette.amber, width * 0.5, height * 0.26, -0.04);
+      } else if (event === 'timeout') {
+        this.spawnSticker('TIME UP!', DISPLAY.palette.pink, width * 0.5, height * 0.26, 0.04);
       } else if (event === 'crash') {
-        this.spawnSticker('CRASH!  [R] RESTART', DISPLAY.palette.amber, width * 0.5, height * 0.26, -0.04);
+        this.spawnSticker('CRASH!  RESPAWNING...', DISPLAY.palette.amber, width * 0.5, height * 0.26, -0.04);
       }
     }
   }
@@ -212,13 +266,22 @@ export class HudLayer extends Container {
     // Screen-edge high-speed streaks (hidden when reduced motion is enabled)
     this.updateSpeedLines(snapshot.speed, width, height, dtSeconds, reduceCameraMotion);
 
-    // Course progress indicator dot
-    const progress = Math.max(0, Math.min(1, (snapshot.position.x - COURSE_START_X) / (COURSE_FINISH_X - COURSE_START_X)));
-    const barW = Math.min(300, Math.max(160, width - 580));
+    // Course progress indicator dot + live score & timer
+    const span = Math.max(1, this.track.finishX - this.track.startX);
+    const progress = Math.max(0, Math.min(1, (snapshot.position.x - this.track.startX) / span));
+    const barW = Math.min(360, Math.max(220, width - 580));
     const barX = width * 0.5 - barW * 0.5;
-    this.progressDot.position.set(barX + 12 + progress * (barW - 24), 48);
+    this.progressDot.position.set(barX + 14 + progress * (barW - 28), 86);
     const dotPulse = 1 + 0.14 * Math.sin(this.elapsedSeconds * 7);
     this.progressDot.scale.set(dotPulse, dotPulse);
+
+    this.scoreText.text = `${snapshot.score.toLocaleString()} PTS`;
+    const displayTime = snapshot.runStatus === 'finished' ? snapshot.finishTimeSeconds : snapshot.runTimeSeconds;
+    this.timerText.text = `${displayTime.toFixed(2)}s`;
+    const timeRemaining = this.track.maxRunSeconds - displayTime;
+    this.timerText.style.fill = timeRemaining <= 10 && snapshot.runStatus === 'racing'
+      ? DISPLAY.palette.pink
+      : DISPLAY.palette.white;
 
     // Mode pill
     const isPro = snapshot.mode === 'pro';
@@ -312,22 +375,28 @@ export class HudLayer extends Container {
     this.titleText.position.set(28, 22);
     this.modeText.position.set(38, 70);
 
-    // Top-center course progress profile (level-design spatial orientation)
-    const progW = Math.min(300, Math.max(160, width - 580));
+    // Top-center score, timer & course progress profile
+    const progW = Math.min(360, Math.max(220, width - 580));
     const progX = width * 0.5 - progW * 0.5;
     this.progressPanel.clear();
     this.progressPanel
-      .roundRect(progX, 18, progW, 44, 8)
-      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.68 })
-      .stroke({ color: DISPLAY.palette.blue, width: 1.5, alpha: 0.55 });
-    const innerW = progW - 24;
-    const baseLineY = 50;
-    this.progressPanel.moveTo(progX + 12, baseLineY);
-    for (const pt of COURSE_POINTS) {
-      if (pt.x < COURSE_START_X || pt.x > COURSE_FINISH_X) continue;
-      const t = (pt.x - COURSE_START_X) / (COURSE_FINISH_X - COURSE_START_X);
-      const px = progX + 12 + t * innerW;
-      const py = baseLineY - Math.min(20, pt.y * 2.2);
+      .roundRect(progX, 16, progW, 86, 10)
+      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.76 })
+      .stroke({ color: DISPLAY.palette.blue, width: 1.8, alpha: 0.65 });
+
+    this.scoreText.position.set(progX + 14, 22);
+    this.timerText.position.set(progX + progW - 14, 25);
+    this.trackLabelText.position.set(width * 0.5, 55);
+
+    const innerW = progW - 28;
+    const baseLineY = 89;
+    const span = Math.max(1, this.track.finishX - this.track.startX);
+    this.progressPanel.moveTo(progX + 14, baseLineY);
+    for (const pt of this.track.points) {
+      if (pt.x < this.track.startX || pt.x > this.track.finishX) continue;
+      const t = (pt.x - this.track.startX) / span;
+      const px = progX + 14 + t * innerW;
+      const py = baseLineY - Math.min(18, pt.y * 1.15);
       this.progressPanel.lineTo(px, py);
     }
     this.progressPanel.stroke({ color: DISPLAY.palette.blue, width: 2, alpha: 0.85 });

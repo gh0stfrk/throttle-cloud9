@@ -2,12 +2,11 @@ import { AnimatedSprite, Container, Graphics, Text, type Ticker } from 'pixi.js'
 import { SPONSORS } from '../assets/manifest';
 import type { GameAssets } from '../assets/registry';
 import { DISPLAY } from '../config';
-import { COURSE_POINTS, courseHeightAt, courseSlopeAt } from '../sim/course';
+import { courseHeightAt, courseSlopeAt, TRACKS, type TrackDefinition } from '../sim/course';
 import { easeOutBack } from './feedback';
 
 const ROAD_DEPTH_METERS = 24;
 const STREAK_SPACING_METERS = 8;
-const RAMP_CHEVRON_POSITIONS = [32, 110, 182, 276, 350] as const;
 
 interface RoadStreak {
   graphics: Graphics;
@@ -34,6 +33,8 @@ interface SponsorBoardNode {
 }
 
 export class RoadLayer extends Container {
+  private readonly assets: GameAssets;
+  private track: TrackDefinition;
   private readonly propsContainer = new Container();
   private readonly roadFill = new Graphics();
   private readonly roadRibs = new Graphics();
@@ -48,8 +49,10 @@ export class RoadLayer extends Container {
   private readonly sponsorBoards: SponsorBoardNode[] = [];
   private elapsedSeconds = 0;
 
-  constructor(assets: GameAssets) {
+  constructor(assets: GameAssets, track: TrackDefinition = TRACKS[0]) {
     super();
+    this.assets = assets;
+    this.track = track;
     this.addChild(
       this.propsContainer,
       this.roadFill,
@@ -59,9 +62,34 @@ export class RoadLayer extends Container {
       this.roadEdgeGlow,
       this.roadEdgeCore,
     );
+    this.rebuildTrack(track);
+  }
+
+  setTrack(track: TrackDefinition): void {
+    this.track = track;
+    this.rebuildTrack(track);
+  }
+
+  private rebuildTrack(track: TrackDefinition): void {
+    this.track = track;
+    this.roadFill.clear();
+    this.roadRibs.clear();
+    this.roadEdgeGlow.clear();
+    this.roadEdgeCore.clear();
+
+    for (const child of this.propsContainer.removeChildren()) child.destroy({ children: true });
+    for (const child of this.streaksContainer.removeChildren()) child.destroy({ children: true });
+    for (const child of this.chevronsContainer.removeChildren()) child.destroy({ children: true });
+
+    this.streaks.length = 0;
+    this.chevrons.length = 0;
+    this.gantryBeacons.length = 0;
+    this.checkpoints.length = 0;
+    this.sponsorBoards.length = 0;
+
     this.buildRoadGeometry();
     this.buildSpeedStreaks();
-    this.buildRampChevrons(assets);
+    this.buildRampChevrons(this.assets);
     this.buildTracksideProps();
   }
 
@@ -136,36 +164,37 @@ export class RoadLayer extends Container {
   }
 
   private buildRoadGeometry(): void {
-    const first = COURSE_POINTS[0];
-    const last = COURSE_POINTS[COURSE_POINTS.length - 1];
+    const points = this.track.points;
+    const first = points[0];
+    const last = points[points.length - 1];
 
     // Deep solid road body under the surface
     this.roadFill.moveTo(first.x, first.y - ROAD_DEPTH_METERS);
-    for (const pt of COURSE_POINTS) {
+    for (const pt of points) {
       this.roadFill.lineTo(pt.x, pt.y);
     }
     this.roadFill.lineTo(last.x, last.y - ROAD_DEPTH_METERS).closePath().fill(DISPLAY.palette.roadBody);
 
     // Subtle upper asphalt shoulder band
     this.roadFill.moveTo(first.x, first.y - 1.45);
-    for (const pt of COURSE_POINTS) {
+    for (const pt of points) {
       this.roadFill.lineTo(pt.x, pt.y);
     }
-    for (let i = COURSE_POINTS.length - 1; i >= 0; i -= 1) {
-      this.roadFill.lineTo(COURSE_POINTS[i].x, COURSE_POINTS[i].y - 1.45);
+    for (let i = points.length - 1; i >= 0; i -= 1) {
+      this.roadFill.lineTo(points[i].x, points[i].y - 1.45);
     }
     this.roadFill.closePath().fill(DISPLAY.palette.midNavy);
 
     // Diagonal structural support ribs underneath the road
     for (let x = first.x; x <= last.x; x += 6) {
-      const topY = courseHeightAt(x);
+      const topY = courseHeightAt(x, points);
       this.roadRibs.moveTo(x, topY - 1.45).lineTo(x - 2.6, topY - ROAD_DEPTH_METERS);
     }
     this.roadRibs.stroke({ color: DISPLAY.palette.roadRib, width: 0.12, alpha: 0.6 });
 
     // Glowing neon blue road edge (layered additive outer halo + crisp bright core)
     this.roadEdgeGlow.moveTo(first.x, first.y - 0.06);
-    for (const pt of COURSE_POINTS.slice(1)) {
+    for (const pt of points.slice(1)) {
       this.roadEdgeGlow.lineTo(pt.x, pt.y - 0.06);
     }
     this.roadEdgeGlow.stroke({
@@ -178,7 +207,7 @@ export class RoadLayer extends Container {
     this.roadEdgeGlow.blendMode = 'add';
 
     this.roadEdgeCore.moveTo(first.x, first.y - 0.03);
-    for (const pt of COURSE_POINTS.slice(1)) {
+    for (const pt of points.slice(1)) {
       this.roadEdgeCore.lineTo(pt.x, pt.y - 0.03);
     }
     this.roadEdgeCore.stroke({
@@ -189,7 +218,7 @@ export class RoadLayer extends Container {
     });
 
     this.roadEdgeCore.moveTo(first.x, first.y + 0.01);
-    for (const pt of COURSE_POINTS.slice(1)) {
+    for (const pt of points.slice(1)) {
       this.roadEdgeCore.lineTo(pt.x, pt.y + 0.01);
     }
     this.roadEdgeCore.stroke({
@@ -202,17 +231,19 @@ export class RoadLayer extends Container {
   }
 
   private buildSpeedStreaks(): void {
-    const startX = COURSE_POINTS[0].x + 4;
-    const endX = COURSE_POINTS[COURSE_POINTS.length - 1].x - 4;
+    const points = this.track.points;
+    const startX = points[0].x + 4;
+    const endX = points[points.length - 1].x - 4;
     let index = 0;
 
     for (let x = startX; x <= endX; x += STREAK_SPACING_METERS) {
-      const y = courseHeightAt(x) - 0.62;
-      const slope = courseSlopeAt(x);
+      const y = courseHeightAt(x, points) - 0.62;
+      const slope = courseSlopeAt(x, points);
       const baseLength = 1.8;
+      const isRunoff = x > this.track.finishX;
       const g = new Graphics()
         .roundRect(-baseLength / 2, -0.05, baseLength, 0.1, 0.05)
-        .fill(DISPLAY.palette.blue);
+        .fill(isRunoff ? DISPLAY.palette.amber : DISPLAY.palette.blue);
       g.position.set(x, y);
       g.rotation = slope;
       g.blendMode = 'add';
@@ -223,9 +254,10 @@ export class RoadLayer extends Container {
   }
 
   private buildRampChevrons(assets: GameAssets): void {
-    for (const x of RAMP_CHEVRON_POSITIONS) {
-      const y = courseHeightAt(x) + 0.55;
-      const slope = courseSlopeAt(x);
+    const points = this.track.points;
+    for (const x of this.track.rampChevrons) {
+      const y = courseHeightAt(x, points) + 0.55;
+      const slope = courseSlopeAt(x, points);
       const chevron = assets.createAnimatedWorldSprite('rampChevronAnim');
       chevron.position.set(x, y);
       chevron.rotation = slope;
@@ -236,27 +268,43 @@ export class RoadLayer extends Container {
   }
 
   private buildTracksideProps(): void {
-    // Start gate at x = 6
-    this.addGantry(6, 'START', DISPLAY.palette.blue);
+    // Start gate
+    this.addGantry(this.track.startX, 'START', DISPLAY.palette.blue);
 
-    // Finish gate near course end
-    this.addGantry(435, 'FINISH', DISPLAY.palette.amber);
+    // Finish gate
+    this.addGantry(this.track.finishX, 'FINISH', DISPLAY.palette.amber);
 
-    // 100 m checkpoint markers
-    for (const x of [100, 200, 300, 400]) {
+    // End-of-runoff safety barrier
+    this.addStopBarrier(this.track.runoffEndX);
+
+    // Checkpoint markers
+    for (const x of this.track.checkpoints) {
       this.addCheckpointMarker(x, `${x}M`);
     }
 
     // Trackside placeholder sponsor boards from sponsors.json
-    const boardPositions = [18, 96, 162, 260, 330, 412];
-    boardPositions.forEach((x, idx) => {
+    this.track.sponsorPositions.forEach((x, idx) => {
       const sponsor = SPONSORS[idx % SPONSORS.length];
       this.addSponsorBoard(x, sponsor.name, sponsor.tagline, sponsor.accent);
     });
   }
 
+  private addStopBarrier(x: number): void {
+    const y = courseHeightAt(x, this.track.points);
+    const barrier = new Graphics();
+    barrier.position.set(x, y);
+    barrier
+      .roundRect(-0.3, 0, 0.6, 3.2, 0.08)
+      .fill(DISPLAY.palette.nightNavy)
+      .stroke({ color: DISPLAY.palette.amber, width: 0.08 });
+    for (let i = 0; i < 4; i += 1) {
+      barrier.rect(-0.24, 0.3 + i * 0.72, 0.48, 0.32).fill(DISPLAY.palette.amber);
+    }
+    this.propsContainer.addChild(barrier);
+  }
+
   private addGantry(x: number, label: string, accent: number): void {
-    const y = courseHeightAt(x);
+    const y = courseHeightAt(x, this.track.points);
     const gantry = new Graphics();
     gantry.position.set(x, y);
 
@@ -294,7 +342,7 @@ export class RoadLayer extends Container {
   }
 
   private addCheckpointMarker(x: number, label: string): void {
-    const y = courseHeightAt(x);
+    const y = courseHeightAt(x, this.track.points);
     const post = new Graphics();
     post.position.set(x, y);
     post.rect(-0.07, 0, 0.14, 2.8).fill(DISPLAY.palette.midNavy);
@@ -335,8 +383,8 @@ export class RoadLayer extends Container {
   }
 
   private addSponsorBoard(x: number, name: string, tagline: string, accentHex: string): void {
-    const y = courseHeightAt(x);
-    const slope = courseSlopeAt(x);
+    const y = courseHeightAt(x, this.track.points);
+    const slope = courseSlopeAt(x, this.track.points);
     const accent = Number.parseInt(accentHex.replace('#', ''), 16);
 
     const holder = new Container();

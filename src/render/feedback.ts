@@ -92,6 +92,19 @@ export class FeedbackController {
         this.triggerHitStop(GAME_FEEL.crashHitStopSeconds, GAME_FEEL.hitStopSlowScale);
         this.triggerFlash(DISPLAY.palette.white, 0.32, 0.2);
         break;
+      case 'checkpoint':
+        this.addTrauma(0.16);
+        this.triggerFlash(DISPLAY.palette.blue, 0.14, 0.14);
+        break;
+      case 'finish':
+        this.addTrauma(0.5);
+        this.triggerSquash(1.16, 0.86, 0.22);
+        this.triggerFlash(DISPLAY.palette.amber, 0.28, 0.24);
+        break;
+      case 'timeout':
+        this.addTrauma(0.35);
+        this.triggerFlash(DISPLAY.palette.pink, 0.22, 0.2);
+        break;
     }
   }
 

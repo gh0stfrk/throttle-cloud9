@@ -19,8 +19,11 @@ export interface GroundContactState {
   headOrTorso: boolean;
 }
 
-export function createBike(world: planck.World): BikeParts {
-  const origin = BIKE.spawnPosition;
+export function createBike(
+  world: planck.World,
+  spawnPosition: { readonly x: number; readonly y: number } = BIKE.spawnPosition,
+): BikeParts {
+  const origin = spawnPosition;
   const frame = world.createBody({
     type: 'dynamic',
     position: new planck.Vec2(origin.x, origin.y),

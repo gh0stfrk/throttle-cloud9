@@ -3,9 +3,11 @@ import type { GameAssets } from '../assets/registry';
 import { DISPLAY, ENGINE } from '../config';
 import type { SimulationSnapshot } from '../sim/sim';
 
-// Local chassis anchor points for suspension linkage (in meters, relative to chassis center)
+// Local chassis anchor points for suspension linkage and rider seating (in meters, relative to chassis center)
 const REAR_SWINGARM_PIVOT = { x: -0.18, y: -0.12 };
 const FRONT_FORK_PIVOT = { x: 0.48, y: 0.24 };
+const RIDER_SEAT_BASE = { x: -0.05, y: 0.22 };
+const RIDER_BASE_LEAN_RAD = -0.08;
 
 export class BikeRig {
   readonly container = new Container();
@@ -85,15 +87,16 @@ export class BikeRig {
       .fill(0xffffff);
     this.doodleOverlay.mask = this.doodleMask;
 
-    this.riderSprite.position.set(-0.08, 0.62);
+    this.riderSprite.position.set(RIDER_SEAT_BASE.x, RIDER_SEAT_BASE.y);
+    this.riderSprite.rotation = RIDER_BASE_LEAN_RAD;
 
     this.visualPivot.addChild(
       this.headlightCone,
       this.flameSprite,
-      this.riderSprite,
       this.bodySprite,
       this.doodleMask,
       this.doodleOverlay,
+      this.riderSprite,
     );
     this.chassisGroup.addChild(this.visualPivot);
 
@@ -162,13 +165,13 @@ export class BikeRig {
     this.riderTuck += (targetTuck - this.riderTuck) * lerpAlpha;
     this.riderBob += (compressionImpulse - this.riderBob) * (1 - Math.exp(-12 * dtSeconds));
 
-    const idleBreath = Math.sin(this.animTime * 2.6) * 0.012 * (1 - this.riderTuck);
+    const idleBreath = Math.sin(this.animTime * 2.6) * 0.009 * (1 - this.riderTuck);
     const clampedLean = Math.max(-0.6, Math.min(0.6, snapshot.lean));
     this.riderSprite.position.set(
-      -0.08 + clampedLean * 0.09 + this.riderTuck * 0.05,
-      0.62 - this.riderTuck * 0.06 + idleBreath - this.riderBob,
+      RIDER_SEAT_BASE.x + clampedLean * 0.07 + this.riderTuck * 0.04,
+      RIDER_SEAT_BASE.y - this.riderTuck * 0.045 + idleBreath - this.riderBob * 0.6,
     );
-    this.riderSprite.rotation = -clampedLean * 0.2 - this.riderTuck * 0.14;
+    this.riderSprite.rotation = RIDER_BASE_LEAN_RAD - clampedLean * 0.18 - this.riderTuck * 0.12;
 
     // Slowly drift the hand-drawn fairing doodles
     this.doodleScrollX += dtSeconds * (14 + snapshot.speed * 1.6);

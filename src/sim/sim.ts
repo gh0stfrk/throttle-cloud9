@@ -1,16 +1,47 @@
 import * as planck from 'planck';
-import { BIKE, BRAKES, PHYSICS, RIDER, SKILLS } from '../config';
+import { BIKE, BRAKES, PHYSICS, RIDER, RUN_RULES, SCORING, SKILLS } from '../config';
 import { calculateDrivetrain } from './drivetrain';
 import { createEngineState, stepEngine, type EngineState } from './engine';
 import { createGearboxState, stepGearbox, type GearboxState } from './gearbox';
 import { clampInput, NEUTRAL_INPUT, type InputState, type RideMode } from './input';
 import { applyBrakeTorque, createBike, readGroundContacts, type BikeParts, type GroundContactState } from './bike';
-import { courseSlopeAt, COURSE_POINTS } from './course';
+import {
+  courseHeightAt,
+  courseSlopeAt,
+  DEFAULT_TRACK_ID,
+  getNextTrackId,
+  getTrack,
+  type TrackDefinition,
+  type TrackId,
+} from './course';
+import { computeScoreBreakdown, type ScoreBreakdown } from './scoring';
 
-export type SimulationEvent = 'shift' | 'landing' | 'cleanLanding' | 'crash' | 'wheelie';
+export type SimulationEvent =
+  | 'shift'
+  | 'landing'
+  | 'cleanLanding'
+  | 'crash'
+  | 'wheelie'
+  | 'checkpoint'
+  | 'finish'
+  | 'timeout';
+
+export type RunStatus = 'racing' | 'finished' | 'timeout';
 
 export interface SimulationSnapshot {
   mode: RideMode;
+  trackId: TrackId;
+  trackName: string;
+  trackFinishX: number;
+  runStatus: RunStatus;
+  runTimeSeconds: number;
+  finishTimeSeconds: number;
+  score: number;
+  scoreBreakdown: ScoreBreakdown;
+  checkpointsPassed: number;
+  cleanLandings: number;
+  wheelies: number;
+  crashCount: number;
   position: { x: number; y: number };
   velocity: { x: number; y: number };
   angle: number;
@@ -32,6 +63,7 @@ export class Simulation {
   world: planck.World;
   bike: BikeParts;
   mode: RideMode;
+  track: TrackDefinition;
   engine: EngineState;
   gearbox: GearboxState;
   events: SimulationEvent[] = [];
@@ -39,13 +71,32 @@ export class Simulation {
   crashed = false;
   wheelie = false;
   simTimeSeconds = 0;
+  runStatus: RunStatus = 'racing';
+  runTimeSeconds = 0;
+  finishTimeSeconds = 0;
+
+  private runStarted = false;
   private clutchEngagement = 1;
   private airTimeSeconds = 0;
   private wheelieTimeSeconds = 0;
   private wasAirborne = false;
+  private crashRespawnTimer = 0;
 
-  constructor(mode: RideMode = 'rookie') {
+  // Score & run tracking
+  private maxDistanceMeters = 0;
+  private wheelieCount = 0;
+  private totalWheelieSeconds = 0;
+  private cleanLandingCount = 0;
+  private cleanLandingStreak = 0;
+  private cleanLandingComboPoints = 0;
+  private checkpointsPassed = 0;
+  private lastCheckpointX: number;
+  private crashCount = 0;
+
+  constructor(mode: RideMode = 'rookie', trackId: TrackId = DEFAULT_TRACK_ID) {
     this.mode = mode;
+    this.track = getTrack(trackId);
+    this.lastCheckpointX = BIKE.spawnPosition.x;
     this.world = planck.World({ gravity: new planck.Vec2(PHYSICS.gravity.x, PHYSICS.gravity.y) });
     this.createCourse();
     this.bike = createBike(this.world);
@@ -54,10 +105,25 @@ export class Simulation {
   }
 
   step(rawInput: InputState = NEUTRAL_INPUT): void {
-    const input = clampInput(rawInput);
+    const clampedInput = clampInput(rawInput);
+    const input: InputState = this.runStatus === 'racing'
+      ? clampedInput
+      : {
+        ...NEUTRAL_INPUT,
+        brake: RUN_RULES.finishAutoBrake,
+      };
+
     this.events = [];
     const dt = PHYSICS.stepSeconds;
     this.contacts = readGroundContacts(this.world);
+
+    if (
+      this.runStatus === 'racing'
+      && !this.runStarted
+      && (input.throttle > 0.02 || this.bike.frame.getPosition().x >= this.track.startX)
+    ) {
+      this.runStarted = true;
+    }
 
     const gearChange = stepGearbox(this.gearbox, {
       mode: this.mode,
@@ -72,7 +138,7 @@ export class Simulation {
     const position = this.bike.frame.getPosition();
     const velocity = this.bike.frame.getLinearVelocity();
     const speed = Math.hypot(velocity.x, velocity.y);
-    const relativePitch = wrapAngle(this.bike.frame.getAngle() - courseSlopeAt(position.x));
+    const relativePitch = wrapAngle(this.bike.frame.getAngle() - courseSlopeAt(position.x, this.track.points));
     const limitRookieThrottle = this.mode === 'rookie'
       && !this.contacts.frontWheel
       && Math.abs(relativePitch) > RIDER.rookieAirLeanThresholdRad;
@@ -110,11 +176,17 @@ export class Simulation {
 
     this.world.step(dt, PHYSICS.velocityIterations, PHYSICS.positionIterations);
     this.simTimeSeconds += dt;
+    if (this.runStatus === 'racing' && this.runStarted) {
+      this.runTimeSeconds += dt;
+    }
+
     this.updateContactsAndSkills();
+    this.updateRunProgress();
   }
 
   restart(): void {
     const mode = this.mode;
+    const track = this.track;
     this.world = planck.World({ gravity: new planck.Vec2(PHYSICS.gravity.x, PHYSICS.gravity.y) });
     this.createCourse();
     this.bike = createBike(this.world);
@@ -125,11 +197,37 @@ export class Simulation {
     this.crashed = false;
     this.wheelie = false;
     this.simTimeSeconds = 0;
+    this.runStatus = 'racing';
+    this.runStarted = false;
+    this.runTimeSeconds = 0;
+    this.finishTimeSeconds = 0;
     this.airTimeSeconds = 0;
     this.wheelieTimeSeconds = 0;
     this.wasAirborne = false;
+    this.crashRespawnTimer = 0;
     this.clutchEngagement = 1;
+    this.maxDistanceMeters = 0;
+    this.wheelieCount = 0;
+    this.totalWheelieSeconds = 0;
+    this.cleanLandingCount = 0;
+    this.cleanLandingStreak = 0;
+    this.cleanLandingComboPoints = 0;
+    this.checkpointsPassed = 0;
+    this.lastCheckpointX = BIKE.spawnPosition.x;
+    this.crashCount = 0;
     this.mode = mode;
+    this.track = track;
+  }
+
+  setTrack(trackId: TrackId): void {
+    this.track = getTrack(trackId);
+    this.restart();
+  }
+
+  nextTrack(): TrackId {
+    const nextId = getNextTrackId(this.track.id);
+    this.setTrack(nextId);
+    return nextId;
   }
 
   switchMode(): void {
@@ -137,11 +235,42 @@ export class Simulation {
     this.restart();
   }
 
+  getScoreBreakdown(): ScoreBreakdown {
+    return computeScoreBreakdown(
+      {
+        mode: this.mode,
+        maxDistanceMeters: this.maxDistanceMeters,
+        wheelieCount: this.wheelieCount,
+        wheelieSeconds: this.totalWheelieSeconds,
+        cleanLandingCount: this.cleanLandingCount,
+        cleanLandingComboPoints: this.cleanLandingComboPoints,
+        checkpointsPassed: this.checkpointsPassed,
+        crashCount: this.crashCount,
+        finished: this.runStatus === 'finished',
+        finishTimeSeconds: this.runStatus === 'finished' ? this.finishTimeSeconds : this.runTimeSeconds,
+      },
+      this.track,
+    );
+  }
+
   getSnapshot(): SimulationSnapshot {
     const position = this.bike.frame.getPosition();
     const velocity = this.bike.frame.getLinearVelocity();
+    const scoreBreakdown = this.getScoreBreakdown();
     return {
       mode: this.mode,
+      trackId: this.track.id,
+      trackName: this.track.name,
+      trackFinishX: this.track.finishX,
+      runStatus: this.runStatus,
+      runTimeSeconds: this.runTimeSeconds,
+      finishTimeSeconds: this.finishTimeSeconds,
+      score: scoreBreakdown.totalPoints,
+      scoreBreakdown,
+      checkpointsPassed: this.checkpointsPassed,
+      cleanLandings: this.cleanLandingCount,
+      wheelies: this.wheelieCount,
+      crashCount: this.crashCount,
       position: { x: position.x, y: position.y },
       velocity: { x: velocity.x, y: velocity.y },
       angle: this.bike.frame.getAngle(),
@@ -149,7 +278,7 @@ export class Simulation {
       rpm: this.engine.rpm,
       gear: this.gearbox.gear,
       clutch: this.clutchEngagement,
-      lean: wrapAngle(this.bike.frame.getAngle() - courseSlopeAt(position.x)),
+      lean: wrapAngle(this.bike.frame.getAngle() - courseSlopeAt(position.x, this.track.points)),
       rearWheelAngle: this.bike.rearWheel.getAngle(),
       frontWheelAngle: this.bike.frontWheel.getAngle(),
       rearWheelGrounded: this.contacts.rearWheel,
@@ -161,15 +290,31 @@ export class Simulation {
   }
 
   private createCourse(): void {
+    const points = this.track.points;
     const ground = this.world.createBody();
-    for (let index = 0; index < COURSE_POINTS.length - 1; index += 1) {
-      const start = COURSE_POINTS[index];
-      const end = COURSE_POINTS[index + 1];
+    for (let index = 0; index < points.length - 1; index += 1) {
+      const start = points[index];
+      const end = points[index + 1];
       const edge = new planck.EdgeShape(new planck.Vec2(start.x, start.y), new planck.Vec2(end.x, end.y));
-      if (index > 0) edge.setPrevVertex(new planck.Vec2(COURSE_POINTS[index - 1].x, COURSE_POINTS[index - 1].y));
-      if (index + 2 < COURSE_POINTS.length) edge.setNextVertex(new planck.Vec2(COURSE_POINTS[index + 2].x, COURSE_POINTS[index + 2].y));
+      if (index > 0) edge.setPrevVertex(new planck.Vec2(points[index - 1].x, points[index - 1].y));
+      if (index + 2 < points.length) edge.setNextVertex(new planck.Vec2(points[index + 2].x, points[index + 2].y));
       ground.createFixture(edge, { friction: BIKE.groundFriction, userData: 'ground' });
     }
+
+    // Solid start backstop and finish-runoff stop barrier so the bike can never fly into infinity
+    const first = points[0];
+    const backWall = new planck.EdgeShape(
+      new planck.Vec2(first.x + 2, first.y),
+      new planck.Vec2(first.x + 2, first.y + 18),
+    );
+    ground.createFixture(backWall, { friction: 0.4, userData: 'barrier' });
+
+    const endY = courseHeightAt(this.track.runoffEndX, points);
+    const finishBarrier = new planck.EdgeShape(
+      new planck.Vec2(this.track.runoffEndX, endY),
+      new planck.Vec2(this.track.runoffEndX, endY + 24),
+    );
+    ground.createFixture(finishBarrier, { friction: 0.5, userData: 'barrier' });
   }
 
   private updateContactsAndSkills(): void {
@@ -178,25 +323,112 @@ export class Simulation {
     const position = this.bike.frame.getPosition();
     const speed = this.bike.frame.getLinearVelocity();
     const movingFastEnough = Math.hypot(speed.x, speed.y) > SKILLS.wheelieSpeedMetersPerSecond;
-    const isWheelie = this.contacts.rearWheel && !this.contacts.frontWheel && movingFastEnough;
+    const isWheelie = this.runStatus === 'racing'
+      && this.contacts.rearWheel
+      && !this.contacts.frontWheel
+      && movingFastEnough;
     this.wheelieTimeSeconds = isWheelie ? this.wheelieTimeSeconds + PHYSICS.stepSeconds : 0;
     const wheelieNow = this.wheelieTimeSeconds >= SKILLS.wheelieDurationSeconds;
-    if (wheelieNow && !this.wheelie) this.events.push('wheelie');
+    if (wheelieNow && !this.wheelie) {
+      this.events.push('wheelie');
+      this.wheelieCount += 1;
+    }
+    if (wheelieNow) {
+      this.totalWheelieSeconds += PHYSICS.stepSeconds;
+    }
     this.wheelie = wheelieNow;
 
     if (airborne) this.airTimeSeconds += PHYSICS.stepSeconds;
     if (this.wasAirborne && !airborne) {
       this.events.push('landing');
-      const pitch = wrapAngle(this.bike.frame.getAngle() - courseSlopeAt(position.x));
-      if (this.airTimeSeconds > SKILLS.cleanLandingAirSeconds && Math.abs(pitch) <= SKILLS.cleanLandingAngleRad) {
+      const pitch = wrapAngle(this.bike.frame.getAngle() - courseSlopeAt(position.x, this.track.points));
+      if (
+        this.runStatus === 'racing'
+        && this.airTimeSeconds > SKILLS.cleanLandingAirSeconds
+        && Math.abs(pitch) <= SKILLS.cleanLandingAngleRad
+      ) {
         this.events.push('cleanLanding');
+        this.cleanLandingCount += 1;
+        this.cleanLandingComboPoints += this.cleanLandingStreak * SCORING.cleanLandingComboStep;
+        this.cleanLandingStreak += 1;
       }
       this.airTimeSeconds = 0;
     }
     this.wasAirborne = airborne;
 
-    if (this.contacts.headOrTorso && !this.crashed) this.events.push('crash');
-    this.crashed ||= this.contacts.headOrTorso;
+    if (this.contacts.headOrTorso && !this.crashed && this.runStatus === 'racing') {
+      this.events.push('crash');
+      this.crashed = true;
+      this.crashCount += 1;
+      this.cleanLandingStreak = 0;
+      this.crashRespawnTimer = RUN_RULES.crashRespawnDelaySeconds;
+    }
+
+    // Auto-respawn upright at last checkpoint after crash delay (per DESIGN.md)
+    if (this.crashed && this.runStatus === 'racing') {
+      this.crashRespawnTimer -= PHYSICS.stepSeconds;
+      if (this.crashRespawnTimer <= 0) {
+        this.respawnAtLastCheckpoint();
+      }
+    }
+  }
+
+  private updateRunProgress(): void {
+    if (this.runStatus !== 'racing') return;
+
+    const x = this.bike.frame.getPosition().x;
+    const distanceFromStart = Math.max(0, x - this.track.startX);
+    if (distanceFromStart > this.maxDistanceMeters) {
+      this.maxDistanceMeters = distanceFromStart;
+    }
+
+    // Checkpoints
+    while (
+      this.checkpointsPassed < this.track.checkpoints.length
+      && x >= this.track.checkpoints[this.checkpointsPassed]
+    ) {
+      this.lastCheckpointX = this.track.checkpoints[this.checkpointsPassed];
+      this.checkpointsPassed += 1;
+      this.events.push('checkpoint');
+    }
+
+    // Finish line crossing
+    if (x >= this.track.finishX) {
+      this.runStatus = 'finished';
+      this.finishTimeSeconds = this.runTimeSeconds;
+      this.maxDistanceMeters = this.track.finishX - this.track.startX;
+      this.events.push('finish');
+      return;
+    }
+
+    // 60 s run time cap
+    if (this.runTimeSeconds >= this.track.maxRunSeconds) {
+      this.runStatus = 'timeout';
+      this.finishTimeSeconds = this.track.maxRunSeconds;
+      this.events.push('timeout');
+    }
+  }
+
+  private respawnAtLastCheckpoint(): void {
+    // Destroy old bike bodies/joints and spawn upright at the last checkpoint
+    this.world.destroyJoint(this.bike.rearJoint);
+    this.world.destroyJoint(this.bike.frontJoint);
+    this.world.destroyBody(this.bike.rearWheel);
+    this.world.destroyBody(this.bike.frontWheel);
+    this.world.destroyBody(this.bike.frame);
+
+    const respawnX = this.lastCheckpointX;
+    const respawnY = courseHeightAt(respawnX, this.track.points) + 1.15;
+    this.bike = createBike(this.world, { x: respawnX, y: respawnY });
+    this.engine = createEngineState();
+    this.gearbox = createGearboxState();
+    this.crashed = false;
+    this.wheelie = false;
+    this.airTimeSeconds = 0;
+    this.wheelieTimeSeconds = 0;
+    this.wasAirborne = false;
+    this.crashRespawnTimer = 0;
+    this.contacts = { rearWheel: false, frontWheel: false, headOrTorso: false };
   }
 }
 

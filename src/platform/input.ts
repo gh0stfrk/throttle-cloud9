@@ -96,6 +96,8 @@ export class InputController {
   }
 
   private handleKeyDown = (event: KeyboardEvent): void => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
     if (isGameKey(event.code)) event.preventDefault();
     if (event.repeat) return;
     this.keys.add(event.code);

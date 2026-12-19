@@ -88,6 +88,27 @@ export const SKILLS = {
   cleanLandingAngleRad: 0.35,
 } as const;
 
+export const RUN_RULES = {
+  maxRunSeconds: 60,
+  crashRespawnDelaySeconds: 1.1,
+  finishAutoBrake: 0.82,
+} as const;
+
+export const SCORING = {
+  pointsPerMeter: 2,
+  wheelieTriggerPoints: 150,
+  wheeliePointsPerSecond: 80,
+  cleanLandingPoints: 250,
+  cleanLandingComboStep: 75,
+  checkpointPoints: 100,
+  completionBonus: 1000,
+  timeBonusPerSecondLeft: 50,
+  parBeatBonus: 500,
+  cleanRunBonus: 500,
+  crashPenalty: 100,
+  proBonusMultiplier: 0.25,
+} as const;
+
 export const CAMERA = {
   /** Target vertical world span (in meters) visible at rest; keeps the bike hero-sized across screen sizes. */
   visibleMetersHeight: 9.2,
