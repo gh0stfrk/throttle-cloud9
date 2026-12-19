@@ -46,8 +46,12 @@ async function startGame(): Promise<void> {
   const handleActionKeys = (event: KeyboardEvent): void => {
     if (event.repeat) return;
     if (event.code === 'F1') event.preventDefault();
-    if (event.code === 'KeyR') simulation.restart();
+    if (event.code === 'KeyR') {
+      simulation.restart();
+      view.reset();
+    }
     if (event.code === 'KeyM') simulation.switchMode();
+    if (event.code === 'KeyV') view.toggleReducedMotion();
     if (event.code === 'F1') debugVisible = !debugVisible;
     unlockAudio();
   };
@@ -58,8 +62,11 @@ async function startGame(): Promise<void> {
   const frame = (timestamp: number): void => {
     if (lastTime === 0) lastTime = timestamp;
     const frameDt = Math.max(0, (timestamp - lastTime) / 1000);
-    accumulator += frameDt;
     lastTime = timestamp;
+
+    // Feedback (hit-stop, trauma shake, UI eases) runs on unscaled real time
+    const feel = view.stepFeedback(frameDt);
+    accumulator += frameDt * feel.timeScale;
 
     const frameEvents: SimulationEvent[] = [];
     let steps = 0;

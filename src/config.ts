@@ -89,10 +89,32 @@ export const SKILLS = {
 } as const;
 
 export const CAMERA = {
-  baseZoom: 1.1,
-  speedZoomOut: 0.25,
+  /** Target vertical world span (in meters) visible at rest; keeps the bike hero-sized across screen sizes. */
+  visibleMetersHeight: 9.2,
+  minPixelsPerMeter: 56,
+  maxPixelsPerMeter: 130,
+  baseZoom: 1.0,
+  speedZoomOut: 0.30,
+  airZoomOut: 0.10,
   speedForFullZoomOut: 38,
-  lookAheadSeconds: 0.32,
+  lookAheadSeconds: 0.28,
+  maxLookAheadMeters: 6.5,
+  anchorScreenX: 0.32,
+  anchorScreenY: 0.68,
+  smoothLambda: 8.5,
+  zoomSmoothLambda: 4.5,
+} as const;
+
+export const GAME_FEEL = {
+  traumaDecayPerSecond: 1.8,
+  maxShakeOffsetX: 14,
+  maxShakeOffsetY: 10,
+  maxShakeRollRad: 0.028,
+  maxFlashesPerSecond: 3,
+  cleanLandingHitStopSeconds: 0.045,
+  crashHitStopSeconds: 0.09,
+  hitStopSlowScale: 0.06,
+  squashDurationSeconds: 0.2,
 } as const;
 
 export const RUMBLE = {

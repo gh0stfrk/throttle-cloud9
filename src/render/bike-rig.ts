@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, TilingSprite } from 'pixi.js';
+import { AnimatedSprite, Container, Graphics, Sprite, TilingSprite, type Ticker } from 'pixi.js';
 import type { GameAssets } from '../assets/registry';
 import { DISPLAY, ENGINE } from '../config';
 import type { SimulationSnapshot } from '../sim/sim';
@@ -10,37 +10,54 @@ const FRONT_FORK_PIVOT = { x: 0.48, y: 0.24 };
 export class BikeRig {
   readonly container = new Container();
 
+  private readonly rearWheelGroup = new Container();
+  private readonly frontWheelGroup = new Container();
   private readonly rearWheelSprite: Sprite;
   private readonly frontWheelSprite: Sprite;
+  private readonly rearSpeedBlur: Graphics;
+  private readonly frontSpeedBlur: Graphics;
   private readonly swingarmSprite: Sprite;
   private readonly forkSprite: Sprite;
   private readonly chassisGroup = new Container();
+  /** Visual-only pivot for squash/stretch and engine idle thrum (never touches physics). */
+  private readonly visualPivot = new Container();
   private readonly bodySprite: Sprite;
   private readonly doodleMask: Graphics;
   private readonly doodleOverlay: TilingSprite;
   private readonly riderSprite: Sprite;
-  private readonly flameSprite: Sprite;
+  private readonly flameSprite: AnimatedSprite;
   private readonly headlightCone: Graphics;
+
   private doodleScrollX = 0;
+  private animTime = 0;
+  private backfireTimer = 0;
+  private riderBob = 0;
+  private riderTuck = 0;
+  private lastRearDist = 0.52;
 
   constructor(assets: GameAssets) {
     this.rearWheelSprite = assets.createWorldSprite('bikeWheel');
     this.frontWheelSprite = assets.createWorldSprite('bikeWheel');
+    this.rearSpeedBlur = this.createSpeedBlurRing();
+    this.frontSpeedBlur = this.createSpeedBlurRing();
+    this.rearWheelGroup.addChild(this.rearWheelSprite, this.rearSpeedBlur);
+    this.frontWheelGroup.addChild(this.frontWheelSprite, this.frontSpeedBlur);
+
     this.swingarmSprite = assets.createWorldSprite('bikeSwingarm');
     this.forkSprite = assets.createWorldSprite('bikeFork');
     this.bodySprite = assets.createWorldSprite('bikeBody');
     this.riderSprite = assets.createWorldSprite('bikeRider');
-    this.flameSprite = assets.createWorldSprite('exhaustFlame');
+    this.flameSprite = assets.createAnimatedWorldSprite('exhaustFlameAnim');
     this.flameSprite.blendMode = 'add';
     this.flameSprite.position.set(-0.74, 0.01);
 
     // Soft additive headlight beam ahead of the nose
     this.headlightCone = new Graphics()
       .moveTo(0.76, 0.14)
-      .lineTo(3.8, 0.85)
-      .lineTo(3.8, -0.55)
+      .lineTo(4.2, 0.92)
+      .lineTo(4.2, -0.58)
       .closePath()
-      .fill({ color: DISPLAY.palette.blue, alpha: 0.14 });
+      .fill({ color: DISPLAY.palette.blue, alpha: 0.15 });
     this.headlightCone.blendMode = 'add';
 
     // Drifting hand-drawn doodles masked to the white fairing area
@@ -70,7 +87,7 @@ export class BikeRig {
 
     this.riderSprite.position.set(-0.08, 0.62);
 
-    this.chassisGroup.addChild(
+    this.visualPivot.addChild(
       this.headlightCone,
       this.flameSprite,
       this.riderSprite,
@@ -78,15 +95,21 @@ export class BikeRig {
       this.doodleMask,
       this.doodleOverlay,
     );
+    this.chassisGroup.addChild(this.visualPivot);
 
     // Z-order: wheels behind swingarm/fork, chassis on top
     this.container.addChild(
-      this.rearWheelSprite,
-      this.frontWheelSprite,
+      this.rearWheelGroup,
+      this.frontWheelGroup,
       this.swingarmSprite,
       this.forkSprite,
       this.chassisGroup,
     );
+  }
+
+  triggerBackfire(): void {
+    this.backfireTimer = 0.14;
+    this.flameSprite.gotoAndPlay(0);
   }
 
   update(
@@ -94,7 +117,14 @@ export class BikeRig {
     rearWheelPos: { x: number; y: number },
     frontWheelPos: { x: number; y: number },
     dtSeconds: number,
+    squashX = 1,
+    squashY = 1,
   ): void {
+    this.animTime += dtSeconds;
+    if (this.backfireTimer > 0) {
+      this.backfireTimer = Math.max(0, this.backfireTimer - dtSeconds);
+    }
+
     const cx = snapshot.position.x;
     const cy = snapshot.position.y;
     const angle = snapshot.angle;
@@ -104,39 +134,77 @@ export class BikeRig {
     this.chassisGroup.rotation = angle;
     this.chassisGroup.alpha = snapshot.crashed ? 0.78 : 1;
 
-    // Subtle rider weight shift based on lean
-    const clampedLean = Math.max(-0.6, Math.min(0.6, snapshot.lean));
-    this.riderSprite.position.set(-0.08 + clampedLean * 0.08, 0.62);
-    this.riderSprite.rotation = -clampedLean * 0.18;
+    // Visual-only squash/stretch + subtle engine idle vibration
+    const rpmNorm = Math.max(0, Math.min(1, (snapshot.rpm - ENGINE.idleRpm) / (ENGINE.redlineRpm - ENGINE.idleRpm)));
+    const vibAmp = !snapshot.stalled && !snapshot.crashed ? 0.004 + rpmNorm * 0.006 : 0;
+    const vibFreq = 26 + rpmNorm * 42;
+    this.visualPivot.position.set(0, Math.sin(this.animTime * vibFreq) * vibAmp);
+    this.visualPivot.scale.set(squashX, squashY);
 
-    // Slowly drift the hand-drawn fairing doodles
-    this.doodleScrollX += dtSeconds * (12 + snapshot.speed * 1.4);
-    this.doodleOverlay.tilePosition.set(-this.doodleScrollX, Math.sin(this.doodleScrollX * 0.02) * 8);
-
-    // Exhaust flame reacts to RPM & speed
-    const rpmNorm = Math.max(0, (snapshot.rpm - 5000) / (ENGINE.redlineRpm - 5000));
-    const showFlame = !snapshot.stalled && !snapshot.crashed && rpmNorm > 0.15;
-    this.flameSprite.visible = showFlame;
-    if (showFlame) {
-      const flicker = 0.8 + 0.3 * Math.sin(this.doodleScrollX * 0.9);
-      const baseScaleX = 0.72 / this.flameSprite.texture.width;
-      const baseScaleY = 0.28 / this.flameSprite.texture.height;
-      this.flameSprite.scale.set(baseScaleX * (0.45 + rpmNorm * 0.95) * flicker, -baseScaleY * (0.65 + rpmNorm * 0.45));
-      this.flameSprite.alpha = Math.min(1, 0.35 + rpmNorm * 0.65);
-    }
-
-    // Update wheels directly from Planck positions & angles (no redraw!)
-    this.rearWheelSprite.position.set(rearWheelPos.x, rearWheelPos.y);
-    this.rearWheelSprite.rotation = snapshot.rearWheelAngle;
-
-    this.frontWheelSprite.position.set(frontWheelPos.x, frontWheelPos.y);
-    this.frontWheelSprite.rotation = snapshot.frontWheelAngle;
+    // Headlight beam breathing & speed flare
+    const speedNorm = Math.min(1, snapshot.speed / 35);
+    this.headlightCone.alpha = snapshot.crashed
+      ? 0.25
+      : 0.78 + speedNorm * 0.35 + Math.sin(this.animTime * 4.5) * 0.06;
+    this.headlightCone.scale.set(0.92 + speedNorm * 0.3, 1);
 
     // Articulate rear swingarm from chassis pivot to rear wheel axle
     const rearPivotWorld = localToWorld(cx, cy, angle, REAR_SWINGARM_PIVOT);
     const rdx = rearWheelPos.x - rearPivotWorld.x;
     const rdy = rearWheelPos.y - rearPivotWorld.y;
     const rearDist = Math.max(0.25, Math.hypot(rdx, rdy));
+    const compressionImpulse = (this.lastRearDist - rearDist) * 0.35;
+    this.lastRearDist = rearDist;
+
+    // Animated rider: breathing at idle, aero speed-tuck, lean weight shift, suspension lag bob
+    const targetTuck = Math.min(1, snapshot.speed / 24);
+    const lerpAlpha = 1 - Math.exp(-8 * dtSeconds);
+    this.riderTuck += (targetTuck - this.riderTuck) * lerpAlpha;
+    this.riderBob += (compressionImpulse - this.riderBob) * (1 - Math.exp(-12 * dtSeconds));
+
+    const idleBreath = Math.sin(this.animTime * 2.6) * 0.012 * (1 - this.riderTuck);
+    const clampedLean = Math.max(-0.6, Math.min(0.6, snapshot.lean));
+    this.riderSprite.position.set(
+      -0.08 + clampedLean * 0.09 + this.riderTuck * 0.05,
+      0.62 - this.riderTuck * 0.06 + idleBreath - this.riderBob,
+    );
+    this.riderSprite.rotation = -clampedLean * 0.2 - this.riderTuck * 0.14;
+
+    // Slowly drift the hand-drawn fairing doodles
+    this.doodleScrollX += dtSeconds * (14 + snapshot.speed * 1.6);
+    this.doodleOverlay.tilePosition.set(
+      -this.doodleScrollX,
+      Math.sin(this.doodleScrollX * 0.025) * 9,
+    );
+
+    // Multi-frame animated exhaust flame + shift backfire pop
+    const flameRpmNorm = Math.max(0, (snapshot.rpm - 4800) / (ENGINE.redlineRpm - 4800));
+    const backfireActive = this.backfireTimer > 0 && !snapshot.crashed;
+    const showFlame = (!snapshot.stalled && !snapshot.crashed && flameRpmNorm > 0.12) || backfireActive;
+    this.flameSprite.visible = showFlame;
+    if (showFlame) {
+      this.flameSprite.animationSpeed = (16 + flameRpmNorm * 18) / 60;
+      this.flameSprite.update({ deltaTime: dtSeconds * 60 } as Ticker);
+      const backfireBoost = backfireActive ? 1.45 : 1;
+      const flicker = 0.88 + 0.18 * Math.sin(this.animTime * 48);
+      const baseScaleX = 0.76 / this.flameSprite.texture.width;
+      const baseScaleY = 0.3 / this.flameSprite.texture.height;
+      const scaleLen = (0.48 + flameRpmNorm * 0.95) * flicker * backfireBoost;
+      const scaleThick = (0.68 + flameRpmNorm * 0.45) * (backfireActive ? 1.25 : 1);
+      this.flameSprite.scale.set(baseScaleX * scaleLen, -baseScaleY * scaleThick);
+      this.flameSprite.alpha = Math.min(1, 0.4 + flameRpmNorm * 0.6 + (backfireActive ? 0.3 : 0));
+    }
+
+    // Update wheels directly from Planck positions & angles + high-speed blur glow
+    this.rearWheelGroup.position.set(rearWheelPos.x, rearWheelPos.y);
+    this.rearWheelSprite.rotation = snapshot.rearWheelAngle;
+    this.rearSpeedBlur.alpha = Math.max(0, Math.min(0.55, (snapshot.speed - 10) / 30));
+
+    this.frontWheelGroup.position.set(frontWheelPos.x, frontWheelPos.y);
+    this.frontWheelSprite.rotation = snapshot.frontWheelAngle;
+    this.frontSpeedBlur.alpha = Math.max(0, Math.min(0.45, (snapshot.speed - 12) / 32));
+
+    // Apply articulated swingarm transform
     this.swingarmSprite.position.set(rearPivotWorld.x, rearPivotWorld.y);
     this.swingarmSprite.rotation = Math.atan2(rdy, rdx) + Math.PI;
     const swingarmScaleX = (rearDist / 0.76) / this.swingarmSprite.texture.width;
@@ -153,6 +221,15 @@ export class BikeRig {
     const forkScaleX = 0.14 / this.forkSprite.texture.width;
     const forkScaleY = (frontDist / 0.86) / this.forkSprite.texture.height;
     this.forkSprite.scale.set(forkScaleX, -forkScaleY);
+  }
+
+  private createSpeedBlurRing(): Graphics {
+    const ring = new Graphics()
+      .circle(0, 0, 0.215)
+      .stroke({ color: DISPLAY.palette.blue, width: 0.045, alpha: 0.75 });
+    ring.blendMode = 'add';
+    ring.alpha = 0;
+    return ring;
   }
 }
 

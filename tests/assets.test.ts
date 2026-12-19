@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { ASSET_IDS, ASSET_MANIFEST, SPONSORS, svgToDataUrl } from '../src/assets/manifest';
+import {
+  ANIMATED_ASSET_IDS,
+  ANIMATED_ASSET_MANIFEST,
+  ASSET_IDS,
+  ASSET_MANIFEST,
+  SPONSORS,
+  svgToDataUrl,
+} from '../src/assets/manifest';
 
 describe('asset manifest and sponsors', () => {
   it('defines valid offline SVG assets with positive dimensions and resolution', () => {
-    expect(ASSET_IDS.length).toBeGreaterThanOrEqual(8);
+    expect(ASSET_IDS.length).toBeGreaterThanOrEqual(12);
 
     for (const id of ASSET_IDS) {
       const def = ASSET_MANIFEST[id];
@@ -35,6 +42,22 @@ describe('asset manifest and sponsors', () => {
       expect(sponsor.accent).toMatch(/^#[0-9A-Fa-f]{6}$/);
       expect(sponsor.name).not.toMatch(forbidden);
       expect(sponsor.tagline).not.toMatch(forbidden);
+    }
+  });
+
+  it('defines multi-frame animated assets referencing valid manifest frames', () => {
+    expect(ANIMATED_ASSET_IDS.length).toBeGreaterThanOrEqual(2);
+
+    for (const id of ANIMATED_ASSET_IDS) {
+      const def = ANIMATED_ASSET_MANIFEST[id];
+      expect(def.id).toBe(id);
+      expect(def.frames.length).toBeGreaterThanOrEqual(2);
+      expect(def.fps).toBeGreaterThan(0);
+      expect(def.worldSize.width).toBeGreaterThan(0);
+      expect(def.worldSize.height).toBeGreaterThan(0);
+      for (const frameId of def.frames) {
+        expect(ASSET_MANIFEST[frameId]).toBeDefined();
+      }
     }
   });
 });

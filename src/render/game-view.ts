@@ -3,11 +3,10 @@ import type { GameAssets } from '../assets/registry';
 import { CAMERA, DISPLAY } from '../config';
 import type { Simulation, SimulationEvent, SimulationSnapshot } from '../sim/sim';
 import { BikeRig } from './bike-rig';
+import { FeedbackController, type FeedbackFrameState } from './feedback';
 import { HudLayer } from './hud-layer';
 import { RoadLayer } from './road-layer';
 import { SkyLayer } from './sky-layer';
-
-const PIXELS_PER_METER = 34;
 
 interface DustParticle {
   graphics: Graphics;
@@ -20,15 +19,19 @@ interface DustParticle {
 export class GameView {
   private readonly skyLayer: SkyLayer;
   private readonly worldLayer = new Container();
-  private readonly roadLayer = new RoadLayer();
+  private readonly roadLayer: RoadLayer;
   private readonly effectsLayer = new Container();
   private readonly bikeRig: BikeRig;
   private readonly hudLayer = new HudLayer();
   private readonly simulation: Simulation;
   private readonly particles: DustParticle[] = [];
-  private shakeTrauma = 0;
-  private shakeSeed = 0;
-  effectsEnabled = true;
+  readonly feedback = new FeedbackController();
+
+  private cameraInitialized = false;
+  private smoothCameraX = 0;
+  private smoothCameraY = 0;
+  private smoothZoom: number = CAMERA.baseZoom;
+  private lastFeedbackState: FeedbackFrameState = this.feedback.update(0);
 
   constructor(
     private readonly app: Application,
@@ -37,6 +40,7 @@ export class GameView {
   ) {
     this.simulation = simulation;
     this.skyLayer = new SkyLayer(assets);
+    this.roadLayer = new RoadLayer(assets);
     this.bikeRig = new BikeRig(assets);
 
     this.worldLayer.addChild(
@@ -45,6 +49,25 @@ export class GameView {
       this.bikeRig.container,
     );
     this.app.stage.addChild(this.skyLayer, this.worldLayer, this.hudLayer);
+  }
+
+  reset(): void {
+    this.feedback.reset();
+    this.roadLayer.resetCheckpoints();
+    this.cameraInitialized = false;
+    this.smoothZoom = CAMERA.baseZoom;
+    this.lastFeedbackState = this.feedback.update(0);
+  }
+
+  toggleReducedMotion(): boolean {
+    const next = !this.feedback.isReducedMotion;
+    this.feedback.setReducedMotion(next);
+    return next;
+  }
+
+  stepFeedback(unscaledDtSeconds: number): FeedbackFrameState {
+    this.lastFeedbackState = this.feedback.update(unscaledDtSeconds);
+    return this.lastFeedbackState;
   }
 
   render(
@@ -60,61 +83,94 @@ export class GameView {
     const rearWheelPos = this.simulation.bike.rearWheel.getPosition();
     const frontWheelPos = this.simulation.bike.frontWheel.getPosition();
 
-    // Handle visual-only bursts from simulation events
+    // Handle tiered game-feel feedback & visual particle bursts from simulation events
     if (events.length > 0) {
       this.hudLayer.triggerEvents(events, width, height);
       for (const event of events) {
-        if (event === 'landing') {
-          this.addTrauma(0.32);
-          this.spawnBurst(rearWheelPos.x, rearWheelPos.y - 0.25, 6, DISPLAY.palette.blue);
-          this.spawnBurst(frontWheelPos.x, frontWheelPos.y - 0.25, 5, DISPLAY.palette.white);
+        this.feedback.triggerEvent(event);
+        if (event === 'shift') {
+          this.bikeRig.triggerBackfire();
+          this.spawnBurst(rearWheelPos.x - 0.25, rearWheelPos.y - 0.15, 3, DISPLAY.palette.amber);
+        } else if (event === 'landing') {
+          this.spawnBurst(rearWheelPos.x, rearWheelPos.y - 0.25, 7, DISPLAY.palette.blue);
+          this.spawnBurst(frontWheelPos.x, frontWheelPos.y - 0.25, 6, DISPLAY.palette.white);
         } else if (event === 'cleanLanding') {
-          this.spawnBurst(snapshot.position.x, snapshot.position.y - 0.3, 10, DISPLAY.palette.amber);
+          this.spawnBurst(snapshot.position.x, snapshot.position.y - 0.3, 12, DISPLAY.palette.amber);
         } else if (event === 'crash') {
-          this.addTrauma(0.75);
-          this.spawnBurst(snapshot.position.x, snapshot.position.y, 14, DISPLAY.palette.amber);
+          this.spawnBurst(snapshot.position.x, snapshot.position.y, 18, DISPLAY.palette.amber);
         }
       }
     }
 
     // Subtle rear-tire dust when accelerating on the ground
-    if (snapshot.rearWheelGrounded && snapshot.speed > 6 && !snapshot.crashed && Math.random() < 0.35) {
+    if (snapshot.rearWheelGrounded && snapshot.speed > 5 && !snapshot.crashed && Math.random() < 0.38) {
       this.spawnBurst(rearWheelPos.x - 0.15, rearWheelPos.y - 0.28, 1, DISPLAY.palette.blue);
     }
 
-    // Camera with speed zoom-out and decaying short-burst trauma shake
+    // Responsive close-up camera framing: hero-sized bike with dynamic speed/airborne sightlines
+    const basePixelsPerMeter = Math.max(
+      CAMERA.minPixelsPerMeter,
+      Math.min(CAMERA.maxPixelsPerMeter, height / CAMERA.visibleMetersHeight),
+    );
     const speedFraction = Math.min(1, snapshot.speed / CAMERA.speedForFullZoomOut);
-    const scale = PIXELS_PER_METER * (CAMERA.baseZoom - CAMERA.speedZoomOut * speedFraction);
-    const cameraX = snapshot.position.x + snapshot.velocity.x * CAMERA.lookAheadSeconds;
-    const cameraY = snapshot.position.y + 0.7;
+    const airborne = !snapshot.rearWheelGrounded && !snapshot.frontWheelGrounded;
+    const targetZoom = CAMERA.baseZoom
+      - CAMERA.speedZoomOut * speedFraction
+      - (airborne ? CAMERA.airZoomOut : 0);
 
-    let shakeX = 0;
-    let shakeY = 0;
-    if (this.shakeTrauma > 0) {
-      this.shakeSeed += clampedDt * 55;
-      const intensity = this.effectsEnabled ? this.shakeTrauma * this.shakeTrauma : 0;
-      shakeX = Math.sin(this.shakeSeed * 1.9) * 12 * intensity;
-      shakeY = Math.cos(this.shakeSeed * 2.3) * 9 * intensity;
-      this.shakeTrauma = Math.max(0, this.shakeTrauma - clampedDt * 2.8);
+    const lookAhead = Math.max(
+      -2,
+      Math.min(CAMERA.maxLookAheadMeters, snapshot.velocity.x * CAMERA.lookAheadSeconds),
+    );
+    const targetCameraX = snapshot.position.x + lookAhead;
+    const targetCameraY = snapshot.position.y + 0.55;
+
+    if (!this.cameraInitialized) {
+      this.smoothCameraX = targetCameraX;
+      this.smoothCameraY = targetCameraY;
+      this.smoothZoom = targetZoom;
+      this.cameraInitialized = true;
+    } else {
+      const posAlpha = 1 - Math.exp(-CAMERA.smoothLambda * clampedDt);
+      const zoomAlpha = 1 - Math.exp(-CAMERA.zoomSmoothLambda * clampedDt);
+      this.smoothCameraX += (targetCameraX - this.smoothCameraX) * posAlpha;
+      this.smoothCameraY += (targetCameraY - this.smoothCameraY) * posAlpha;
+      this.smoothZoom += (targetZoom - this.smoothZoom) * zoomAlpha;
     }
 
-    this.skyLayer.update(width, height, cameraX, clampedDt);
-    this.roadLayer.updateSpeedStreaks(snapshot.speed);
+    const scale = basePixelsPerMeter * this.smoothZoom;
+    const feel = this.lastFeedbackState;
 
+    this.skyLayer.update(width, height, this.smoothCameraX, clampedDt);
+    this.roadLayer.update(snapshot.speed, snapshot.position.x, clampedDt);
+
+    // Apply camera transform with decaying trauma offset & subtle roll
+    this.worldLayer.pivot.set(this.smoothCameraX, this.smoothCameraY);
     this.worldLayer.scale.set(scale, -scale);
+    this.worldLayer.rotation = feel.shakeRollRad;
     this.worldLayer.position.set(
-      width * 0.4 - cameraX * scale + shakeX,
-      height * 0.68 + cameraY * scale + shakeY,
+      width * CAMERA.anchorScreenX + feel.shakeX,
+      height * CAMERA.anchorScreenY + feel.shakeY,
     );
 
-    this.bikeRig.update(snapshot, rearWheelPos, frontWheelPos, clampedDt);
+    this.bikeRig.update(
+      snapshot,
+      rearWheelPos,
+      frontWheelPos,
+      clampedDt,
+      feel.squashX,
+      feel.squashY,
+    );
     this.updateParticles(clampedDt);
-    this.hudLayer.update(snapshot, width, height, debugVisible, clampedDt);
-  }
-
-  private addTrauma(amount: number): void {
-    if (!this.effectsEnabled) return;
-    this.shakeTrauma = Math.min(1, this.shakeTrauma + amount);
+    this.hudLayer.update(
+      snapshot,
+      width,
+      height,
+      debugVisible,
+      clampedDt,
+      feel,
+      this.feedback.isReducedMotion,
+    );
   }
 
   private spawnBurst(x: number, y: number, count: number, color: number): void {

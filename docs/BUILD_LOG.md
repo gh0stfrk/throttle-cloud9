@@ -13,6 +13,7 @@ Screenshots and short clips of the tools at work are worth saving too.
 | 2026-12-19 | WebStorm 2026.3 / Junie (agent: Junie) | Installed four agent skills (pixijs, level-design, game-feel, web-game-playtest) into `.agents/skills/` from pinned commits with their LICENSE/NOTICE files, reviewed them, added the Skills section to AGENTS.md and created docs/CREDITS.md. No game code changed | |
 | 2026-12-19 | WebStorm 2026.3 / Junie (agent: Junie) | Registered the front and rear wheel joints with the physics world so engine torque reaches the road; added Rookie/Pro ride regressions and joint-count coverage | |
 | 2026-12-19 | Air / Junie (agent: Junie) | Built an offline SVG asset pipeline (`src/assets/` manifest, registry, 8 standalone SVG assets, placeholder `sponsors.json`) and upgraded the renderer (`SkyLayer`, `RoadLayer`, `BikeRig`, `HudLayer`, `GameView`) to the `docs/DESIGN.md` palette with articulated suspension, drifting fairing doodles, parallax depth layers, neon speed streaks, and sticker pop-ups | |
+| 2026-12-19 | Air / Junie (agent: Junie) | Added multi-frame SVG `AnimatedSprite` asset support (`exhaustFlameAnim`, `rampChevronAnim`), tightened responsive close-up camera framing with dynamic speed/airborne zoom-out, animated bike/world/sky/HUD elements, added real-time `FeedbackController` (trauma shake, overlapping-safe hit-stop, squash-and-stretch, WCAG flash cap, `[V]` reduced-motion toggle), and added headless `feedback` and `level-design` tests | |
 
 ## Entry to copy
 

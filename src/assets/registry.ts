@@ -1,5 +1,13 @@
-import { Assets, Sprite, Texture } from 'pixi.js';
-import { ASSET_IDS, ASSET_MANIFEST, svgToDataUrl, type AssetDefinition, type AssetId } from './manifest';
+import { AnimatedSprite, Assets, Sprite, Texture } from 'pixi.js';
+import {
+  ANIMATED_ASSET_MANIFEST,
+  ASSET_IDS,
+  ASSET_MANIFEST,
+  svgToDataUrl,
+  type AnimatedAssetId,
+  type AssetDefinition,
+  type AssetId,
+} from './manifest';
 
 export class GameAssets {
   private readonly textures: Record<AssetId, Texture>;
@@ -40,6 +48,32 @@ export class GameAssets {
     const def = ASSET_MANIFEST[id];
     const sprite = new Sprite(this.textures[id]);
     sprite.anchor.set(def.anchor.x, def.anchor.y);
+    return sprite;
+  }
+
+  getAnimationFrames(id: AnimatedAssetId): Texture[] {
+    const def = ANIMATED_ASSET_MANIFEST[id];
+    return def.frames.map((frameId) => this.textures[frameId]);
+  }
+
+  /**
+   * Creates a frame-animated AnimatedSprite sized in simulation meters for the Y-flipped worldLayer.
+   * Uses autoUpdate: false so callers advance it deterministically from the main render loop.
+   */
+  createAnimatedWorldSprite(id: AnimatedAssetId): AnimatedSprite {
+    const def = ANIMATED_ASSET_MANIFEST[id];
+    const textures = this.getAnimationFrames(id);
+    const sprite = new AnimatedSprite({
+      textures,
+      autoUpdate: false,
+      autoPlay: true,
+      animationSpeed: def.fps / 60,
+    });
+    sprite.anchor.set(def.anchor.x, def.anchor.y);
+    const refTex = textures[0];
+    const scaleX = def.worldSize.width / refTex.width;
+    const scaleY = def.worldSize.height / refTex.height;
+    sprite.scale.set(scaleX, -scaleY);
     return sprite;
   }
 

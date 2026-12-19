@@ -1,6 +1,12 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { DISPLAY, ENGINE, GAME_NAME } from '../config';
+import { COURSE_POINTS } from '../sim/course';
 import type { SimulationEvent, SimulationSnapshot } from '../sim/sim';
+import { easeOutBack, type FeedbackFrameState } from './feedback';
+
+const COURSE_START_X = 6;
+const COURSE_FINISH_X = 435;
+const SPEED_LINE_COUNT = 14;
 
 interface StickerPopup {
   container: Container;
@@ -9,11 +15,25 @@ interface StickerPopup {
   targetRotation: number;
 }
 
+interface SpeedLineNode {
+  graphics: Graphics;
+  yFraction: number;
+  speed: number;
+  xOffset: number;
+}
+
 export class HudLayer extends Container {
+  private readonly speedLinesContainer = new Container();
+  private readonly speedLines: SpeedLineNode[] = [];
+  private readonly flashOverlay = new Graphics();
+
   private readonly topLeftPanel = new Graphics();
   private readonly titleText: Text;
   private readonly modeBadge = new Graphics();
   private readonly modeText: Text;
+
+  private readonly progressPanel = new Graphics();
+  private readonly progressDot = new Graphics();
 
   private readonly telemetryPanel = new Graphics();
   private readonly speedValueText: Text;
@@ -34,6 +54,9 @@ export class HudLayer extends Container {
 
   private lastWidth = 0;
   private lastHeight = 0;
+  private lastGear = 1;
+  private gearPopElapsed = 0;
+  private elapsedSeconds = 0;
 
   constructor() {
     super();
@@ -103,7 +126,7 @@ export class HudLayer extends Container {
     });
 
     this.controlsText = new Text({
-      text: 'W/↑ THROTTLE   S/↓ BRAKE   A/D LEAN   Q/E SHIFT   SPACE CLUTCH   M MODE   R RESTART   F1 DEBUG',
+      text: 'W/↑ THROTTLE   S/↓ BRAKE   A/D LEAN   Q/E SHIFT   SPACE CLUTCH   M MODE   R RESTART   V MOTION   F1 DEBUG',
       style: {
         fill: DISPLAY.palette.white,
         fontFamily: '"Courier New", monospace',
@@ -121,11 +144,18 @@ export class HudLayer extends Container {
       },
     });
 
+    this.initSpeedLines();
+    this.progressDot.circle(0, 0, 5).fill(DISPLAY.palette.amber).stroke({ color: DISPLAY.palette.white, width: 2 });
+
     this.addChild(
+      this.speedLinesContainer,
+      this.flashOverlay,
       this.topLeftPanel,
       this.titleText,
       this.modeBadge,
       this.modeText,
+      this.progressPanel,
+      this.progressDot,
       this.telemetryPanel,
       this.rpmBarBg,
       this.rpmBarFill,
@@ -156,12 +186,39 @@ export class HudLayer extends Container {
     }
   }
 
-  update(snapshot: SimulationSnapshot, width: number, height: number, debugVisible: boolean, dtSeconds: number): void {
+  update(
+    snapshot: SimulationSnapshot,
+    width: number,
+    height: number,
+    debugVisible: boolean,
+    dtSeconds: number,
+    feel?: FeedbackFrameState,
+    reduceCameraMotion = false,
+  ): void {
+    this.elapsedSeconds += dtSeconds;
+
     if (width !== this.lastWidth || height !== this.lastHeight) {
       this.lastWidth = width;
       this.lastHeight = height;
       this.layout(width, height);
     }
+
+    // Impact flash overlay (WCAG-limited by FeedbackController)
+    this.flashOverlay.clear();
+    if (feel && feel.flashAlpha > 0.004) {
+      this.flashOverlay.rect(0, 0, width, height).fill({ color: feel.flashColor, alpha: feel.flashAlpha });
+    }
+
+    // Screen-edge high-speed streaks (hidden when reduced motion is enabled)
+    this.updateSpeedLines(snapshot.speed, width, height, dtSeconds, reduceCameraMotion);
+
+    // Course progress indicator dot
+    const progress = Math.max(0, Math.min(1, (snapshot.position.x - COURSE_START_X) / (COURSE_FINISH_X - COURSE_START_X)));
+    const barW = Math.min(300, Math.max(160, width - 580));
+    const barX = width * 0.5 - barW * 0.5;
+    this.progressDot.position.set(barX + 12 + progress * (barW - 24), 48);
+    const dotPulse = 1 + 0.14 * Math.sin(this.elapsedSeconds * 7);
+    this.progressDot.scale.set(dotPulse, dotPulse);
 
     // Mode pill
     const isPro = snapshot.mode === 'pro';
@@ -171,22 +228,43 @@ export class HudLayer extends Container {
       .roundRect(28, 66, isPro ? 148 : 158, 26, 6)
       .fill(isPro ? DISPLAY.palette.amber : DISPLAY.palette.blue);
 
-    // Speed, gear & RPM bar
+    // Speed, animated gear pop & redline-pulsing RPM bar
     const kmh = Math.round(snapshot.speed * 3.6);
     this.speedValueText.text = `${kmh}`;
+    if (snapshot.gear !== this.lastGear) {
+      this.lastGear = snapshot.gear;
+      this.gearPopElapsed = 0.0001;
+    }
     this.gearValueText.text = `G${snapshot.gear}`;
+    if (this.gearPopElapsed > 0) {
+      this.gearPopElapsed += dtSeconds;
+      const popDuration = 0.22;
+      if (this.gearPopElapsed >= popDuration) {
+        this.gearPopElapsed = 0;
+        this.gearValueText.scale.set(1, 1);
+      } else {
+        const eased = easeOutBack(this.gearPopElapsed / popDuration);
+        const s = 1.42 + (1 - 1.42) * eased;
+        this.gearValueText.scale.set(s, s);
+      }
+    }
+
     this.rpmLabelText.text = snapshot.stalled ? 'STALLED · HOLD CLUTCH' : `${Math.round(snapshot.rpm)} RPM`;
     this.rpmLabelText.style.fill = snapshot.stalled ? DISPLAY.palette.amber : DISPLAY.palette.mutedText;
 
     const rpmRatio = Math.max(0, Math.min(1, snapshot.rpm / ENGINE.limiterCutRpm));
-    const barW = 248;
-    const barX = width - 284;
-    const barY = 92;
-    const barColor = snapshot.rpm >= ENGINE.redlineRpm - 800 ? DISPLAY.palette.amber : DISPLAY.palette.blue;
+    const rpmBarW = 248;
+    const rpmBarX = width - 284;
+    const rpmBarY = 92;
+    const nearRedline = snapshot.rpm >= ENGINE.redlineRpm - 800;
+    const barColor = nearRedline ? DISPLAY.palette.amber : DISPLAY.palette.blue;
 
     this.rpmBarFill.clear();
     if (rpmRatio > 0.01) {
-      this.rpmBarFill.roundRect(barX, barY, barW * rpmRatio, 12, 4).fill(barColor);
+      const pulseAlpha = nearRedline ? 0.78 + 0.22 * Math.sin(this.elapsedSeconds * 24) : 1;
+      this.rpmBarFill
+        .roundRect(rpmBarX, rpmBarY, rpmBarW * rpmRatio, 12, 4)
+        .fill({ color: barColor, alpha: pulseAlpha });
     }
 
     // Debug panel
@@ -234,6 +312,26 @@ export class HudLayer extends Container {
     this.titleText.position.set(28, 22);
     this.modeText.position.set(38, 70);
 
+    // Top-center course progress profile (level-design spatial orientation)
+    const progW = Math.min(300, Math.max(160, width - 580));
+    const progX = width * 0.5 - progW * 0.5;
+    this.progressPanel.clear();
+    this.progressPanel
+      .roundRect(progX, 18, progW, 44, 8)
+      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.68 })
+      .stroke({ color: DISPLAY.palette.blue, width: 1.5, alpha: 0.55 });
+    const innerW = progW - 24;
+    const baseLineY = 50;
+    this.progressPanel.moveTo(progX + 12, baseLineY);
+    for (const pt of COURSE_POINTS) {
+      if (pt.x < COURSE_START_X || pt.x > COURSE_FINISH_X) continue;
+      const t = (pt.x - COURSE_START_X) / (COURSE_FINISH_X - COURSE_START_X);
+      const px = progX + 12 + t * innerW;
+      const py = baseLineY - Math.min(20, pt.y * 2.2);
+      this.progressPanel.lineTo(px, py);
+    }
+    this.progressPanel.stroke({ color: DISPLAY.palette.blue, width: 2, alpha: 0.85 });
+
     // Top-right telemetry cluster
     const panelW = 286;
     const panelX = width - panelW - 18;
@@ -269,6 +367,49 @@ export class HudLayer extends Container {
     this.debugText.position.set(width - 238, 156);
   }
 
+  private initSpeedLines(): void {
+    for (let i = 0; i < SPEED_LINE_COUNT; i += 1) {
+      const len = 70 + (i % 4) * 38;
+      const isTopBand = i % 2 === 0;
+      const yFraction = isTopBand
+        ? 0.12 + ((i * 19) % 24) * 0.01
+        : 0.68 + ((i * 23) % 22) * 0.01;
+      const g = new Graphics()
+        .roundRect(0, -1, len, 2, 1)
+        .fill(i % 3 === 0 ? DISPLAY.palette.white : DISPLAY.palette.blue);
+      g.blendMode = 'add';
+      g.alpha = 0;
+      this.speedLinesContainer.addChild(g);
+      this.speedLines.push({
+        graphics: g,
+        yFraction,
+        speed: 900 + (i % 5) * 260,
+        xOffset: (i / SPEED_LINE_COUNT),
+      });
+    }
+  }
+
+  private updateSpeedLines(
+    speedMetersPerSecond: number,
+    width: number,
+    height: number,
+    dtSeconds: number,
+    reduceCameraMotion: boolean,
+  ): void {
+    const intensity = reduceCameraMotion
+      ? 0
+      : Math.max(0, Math.min(1, (speedMetersPerSecond - 20) / 18));
+    this.speedLinesContainer.visible = intensity > 0.01;
+    if (intensity <= 0.01) return;
+
+    for (const line of this.speedLines) {
+      line.xOffset -= (line.speed * (0.6 + intensity * 0.8) * dtSeconds) / Math.max(600, width);
+      if (line.xOffset < -0.2) line.xOffset += 1.3;
+      line.graphics.position.set(line.xOffset * width, line.yFraction * height);
+      line.graphics.alpha = intensity * 0.34;
+    }
+  }
+
   private spawnSticker(label: string, accent: number, x: number, y: number, rotation: number): void {
     const container = new Container();
     container.position.set(x, y);
@@ -300,10 +441,4 @@ export class HudLayer extends Container {
       targetRotation: rotation,
     });
   }
-}
-
-function easeOutBack(t: number): number {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }

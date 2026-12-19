@@ -9,6 +9,15 @@ interface StarNode {
   baseScale: number;
   phase: number;
   speed: number;
+  spinSpeed: number;
+}
+
+interface SearchlightNode {
+  beam: Graphics;
+  baseXFraction: number;
+  phase: number;
+  speed: number;
+  amplitude: number;
 }
 
 const STAR_COUNT = 42;
@@ -16,16 +25,23 @@ const STAR_COUNT = 42;
 export class SkyLayer extends Container {
   private readonly backdrop = new Graphics();
   private readonly horizonGlow = new Graphics();
+  private readonly searchlightsContainer = new Container();
   private readonly starsContainer = new Container();
+  private readonly shootingStar = new Graphics();
   private readonly farLayer = new Graphics();
   private readonly midLayer = new Graphics();
   private readonly nearLayer = new Graphics();
   private readonly stars: StarNode[] = [];
+  private readonly searchlights: SearchlightNode[] = [];
   private skyGradient: FillGradient | null = null;
   private horizonGradient: FillGradient | null = null;
   private lastWidth = 0;
   private lastHeight = 0;
   private elapsedSeconds = 0;
+  private shootingStarCooldown = 4.5;
+  private shootingStarAge = -1;
+  private shootingStarStartX = 0;
+  private shootingStarStartY = 0;
 
   constructor(assets: GameAssets) {
     super();
@@ -33,11 +49,15 @@ export class SkyLayer extends Container {
       this.backdrop,
       this.horizonGlow,
       this.starsContainer,
+      this.shootingStar,
+      this.searchlightsContainer,
       this.farLayer,
       this.midLayer,
       this.nearLayer,
     );
     this.initStars(assets);
+    this.initSearchlights();
+    this.initShootingStar();
     this.buildParallaxSilhouettes();
   }
 
@@ -51,6 +71,17 @@ export class SkyLayer extends Container {
       this.layoutParallaxY(height);
     }
 
+    // Subtle breathing on horizon cyan glow
+    this.horizonGlow.alpha = 0.85 + 0.15 * Math.sin(this.elapsedSeconds * 1.1);
+
+    // Sweeping night-arena stadium searchlight beams
+    for (const light of this.searchlights) {
+      light.beam.position.set(width * light.baseXFraction, height * 0.62);
+      light.beam.rotation = Math.sin(this.elapsedSeconds * light.speed + light.phase) * light.amplitude;
+      light.beam.alpha = 0.55 + 0.25 * Math.sin(this.elapsedSeconds * 1.4 + light.phase);
+    }
+
+    // Twinkling, gently rotating 4-point stars
     for (const star of this.stars) {
       const parallaxX = ((star.baseX * width - cameraX * 2.5) % (width + 40) + (width + 40)) % (width + 40) - 20;
       star.sprite.position.set(parallaxX, star.baseY * height * 0.56);
@@ -58,7 +89,11 @@ export class SkyLayer extends Container {
       star.sprite.alpha = 0.3 + twinkle * 0.65;
       const s = star.baseScale * (0.85 + twinkle * 0.3);
       star.sprite.scale.set(s, s);
+      star.sprite.rotation += star.spinSpeed * dtSeconds;
     }
+
+    // Periodic shooting star streak across upper night sky (visual-only)
+    this.updateShootingStar(width, height, dtSeconds);
 
     const tileSpan = 1600;
     this.farLayer.x = -(((cameraX * 5) % tileSpan) + tileSpan) % tileSpan;
@@ -83,9 +118,70 @@ export class SkyLayer extends Container {
       const baseScale = 0.14 + fract(Math.sin(i * 419.2 + 91.1) * 43758.5453) * 0.28;
       const phase = i * 1.37;
       const speed = 1.4 + (i % 5) * 0.55;
+      const spinSpeed = (i % 2 === 0 ? 1 : -1) * (0.12 + (i % 4) * 0.06);
       this.starsContainer.addChild(sprite);
-      this.stars.push({ sprite, baseX, baseY, baseScale, phase, speed });
+      this.stars.push({ sprite, baseX, baseY, baseScale, phase, speed, spinSpeed });
     }
+  }
+
+  private initSearchlights(): void {
+    const configs = [
+      { baseXFraction: 0.18, phase: 0.2, speed: 0.42, amplitude: 0.36 },
+      { baseXFraction: 0.52, phase: 2.1, speed: 0.35, amplitude: 0.42 },
+      { baseXFraction: 0.84, phase: 4.3, speed: 0.48, amplitude: 0.32 },
+    ];
+    for (const cfg of configs) {
+      const beam = new Graphics()
+        .moveTo(-18, 0)
+        .lineTo(-110, -760)
+        .lineTo(110, -760)
+        .lineTo(18, 0)
+        .closePath()
+        .fill({ color: DISPLAY.palette.blue, alpha: 0.07 });
+      beam.blendMode = 'add';
+      this.searchlightsContainer.addChild(beam);
+      this.searchlights.push({ beam, ...cfg });
+    }
+  }
+
+  private initShootingStar(): void {
+    this.shootingStar
+      .moveTo(0, 0)
+      .lineTo(-96, -26)
+      .stroke({ color: DISPLAY.palette.white, width: 2.2, alpha: 0.9, cap: 'round' })
+      .circle(0, 0, 2.5)
+      .fill(DISPLAY.palette.blue);
+    this.shootingStar.blendMode = 'add';
+    this.shootingStar.visible = false;
+  }
+
+  private updateShootingStar(width: number, height: number, dtSeconds: number): void {
+    if (this.shootingStarAge < 0) {
+      this.shootingStarCooldown -= dtSeconds;
+      if (this.shootingStarCooldown <= 0) {
+        this.shootingStarAge = 0;
+        this.shootingStarStartX = width * (0.25 + Math.random() * 0.55);
+        this.shootingStarStartY = height * (0.06 + Math.random() * 0.2);
+        this.shootingStar.visible = true;
+      }
+      return;
+    }
+
+    this.shootingStarAge += dtSeconds;
+    const duration = 0.65;
+    if (this.shootingStarAge >= duration) {
+      this.shootingStarAge = -1;
+      this.shootingStar.visible = false;
+      this.shootingStarCooldown = 4.5 + Math.random() * 5.5;
+      return;
+    }
+
+    const t = this.shootingStarAge / duration;
+    this.shootingStar.position.set(
+      this.shootingStarStartX + t * 280,
+      this.shootingStarStartY + t * 76,
+    );
+    this.shootingStar.alpha = Math.sin(t * Math.PI);
   }
 
   private rebuildBackdrop(width: number, height: number): void {

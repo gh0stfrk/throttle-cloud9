@@ -5,6 +5,10 @@ import bikeSwingarmSvg from './svg/bike-swingarm.svg?raw';
 import bikeWheelSvg from './svg/bike-wheel.svg?raw';
 import doodleTileSvg from './svg/doodle-tile.svg?raw';
 import exhaustFlameSvg from './svg/exhaust-flame.svg?raw';
+import exhaustFlame2Svg from './svg/exhaust-flame-2.svg?raw';
+import exhaustFlame3Svg from './svg/exhaust-flame-3.svg?raw';
+import rampChevron1Svg from './svg/ramp-chevron-1.svg?raw';
+import rampChevron2Svg from './svg/ramp-chevron-2.svg?raw';
 import starSparkleSvg from './svg/star-sparkle.svg?raw';
 import sponsorsData from './sponsors.json';
 
@@ -16,7 +20,21 @@ export type AssetId =
   | 'bikeSwingarm'
   | 'doodleTile'
   | 'starSparkle'
-  | 'exhaustFlame';
+  | 'exhaustFlame'
+  | 'exhaustFlame2'
+  | 'exhaustFlame3'
+  | 'rampChevron1'
+  | 'rampChevron2';
+
+export type AnimatedAssetId = 'exhaustFlameAnim' | 'rampChevronAnim';
+
+export interface AnimatedAssetDefinition {
+  readonly id: AnimatedAssetId;
+  readonly frames: readonly AssetId[];
+  readonly fps: number;
+  readonly anchor: { readonly x: number; readonly y: number };
+  readonly worldSize: { readonly width: number; readonly height: number };
+}
 
 export interface AssetDefinition {
   readonly id: AssetId;
@@ -93,9 +111,55 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
     anchor: { x: 0.96, y: 0.5 },
     worldSize: { width: 0.72, height: 0.28 },
   },
+  exhaustFlame2: {
+    id: 'exhaustFlame2',
+    rawSvg: exhaustFlame2Svg,
+    resolution: 2,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.72, height: 0.28 },
+  },
+  exhaustFlame3: {
+    id: 'exhaustFlame3',
+    rawSvg: exhaustFlame3Svg,
+    resolution: 2,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.72, height: 0.28 },
+  },
+  rampChevron1: {
+    id: 'rampChevron1',
+    rawSvg: rampChevron1Svg,
+    resolution: 2,
+    anchor: { x: 0.5, y: 0.5 },
+    worldSize: { width: 1.5, height: 0.75 },
+  },
+  rampChevron2: {
+    id: 'rampChevron2',
+    rawSvg: rampChevron2Svg,
+    resolution: 2,
+    anchor: { x: 0.5, y: 0.5 },
+    worldSize: { width: 1.5, height: 0.75 },
+  },
+};
+
+export const ANIMATED_ASSET_MANIFEST: Record<AnimatedAssetId, AnimatedAssetDefinition> = {
+  exhaustFlameAnim: {
+    id: 'exhaustFlameAnim',
+    frames: ['exhaustFlame', 'exhaustFlame2', 'exhaustFlame3'],
+    fps: 18,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.76, height: 0.3 },
+  },
+  rampChevronAnim: {
+    id: 'rampChevronAnim',
+    frames: ['rampChevron1', 'rampChevron2'],
+    fps: 5,
+    anchor: { x: 0.5, y: 0.5 },
+    worldSize: { width: 1.5, height: 0.75 },
+  },
 };
 
 export const ASSET_IDS = Object.keys(ASSET_MANIFEST) as AssetId[];
+export const ANIMATED_ASSET_IDS = Object.keys(ANIMATED_ASSET_MANIFEST) as AnimatedAssetId[];
 
 export function svgToDataUrl(rawSvg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(rawSvg.trim())}`;
