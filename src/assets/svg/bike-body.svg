@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" width="320" height="160">
+  <defs>
+    <linearGradient id="fairingWhite" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="72%" stop-color="#EAF4FC"/>
+      <stop offset="100%" stop-color="#C6DCF0"/>
+    </linearGradient>
+    <linearGradient id="panelBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22C8FF"/>
+      <stop offset="55%" stop-color="#00AEEF"/>
+      <stop offset="100%" stop-color="#0077B6"/>
+    </linearGradient>
+    <linearGradient id="engineDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E3554"/>
+      <stop offset="100%" stop-color="#091426"/>
+    </linearGradient>
+    <linearGradient id="exhaustMetal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9BB6D4"/>
+      <stop offset="50%" stop-color="#4B6B91"/>
+      <stop offset="100%" stop-color="#1C314D"/>
+    </linearGradient>
+    <linearGradient id="windscreen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0.7"/>
+      <stop offset="45%" stop-color="#0B2A4A" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#06101F" stop-opacity="0.96"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Exhaust muffler and header -->
+  <path d="M 42 98 L 96 106 L 138 118 L 178 124 L 182 114 L 140 107 L 98 95 L 46 84 Z" fill="url(#exhaustMetal)" stroke="#06101F" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M 38 82 L 50 84 L 46 100 L 35 96 Z" fill="#06101F"/>
+  <path d="M 40 85 L 45 86 L 42 96 L 38 94 Z" fill="#FFB547" opacity="0.85"/>
+
+  <!-- Engine block, radiator and lower belly pan -->
+  <path d="M 104 82 L 222 84 L 236 122 L 194 134 L 122 132 L 96 112 Z" fill="url(#engineDark)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="144" cy="112" r="14" fill="#132640" stroke="#3E648F" stroke-width="2.5"/>
+  <circle cx="144" cy="112" r="6" fill="#0B2A4A" stroke="#00AEEF" stroke-width="1.5"/>
+  <path d="M 120 124 L 208 128 L 226 118 L 234 128 L 200 138 L 122 135 Z" fill="#0B2A4A" stroke="#00AEEF" stroke-width="2"/>
+
+  <!-- Trellis subframe -->
+  <path d="M 74 74 L 132 76 L 116 98 L 76 82 Z" fill="none" stroke="#4D74A1" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Rear tail cowl (white + blue accent) -->
+  <path d="M 24 58 L 96 54 L 128 70 L 118 84 L 62 78 L 28 68 Z" fill="url(#fairingWhite)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 32 63 L 94 60 L 118 71 L 112 78 L 62 74 L 30 67 Z" fill="url(#panelBlue)"/>
+  <!-- Tail light -->
+  <path d="M 23 59 L 33 60 L 31 67 L 23 65 Z" fill="#FFB547"/>
+
+  <!-- Rider seat pad -->
+  <path d="M 86 58 C 102 64, 124 68, 146 66 L 142 78 L 94 74 Z" fill="#0B192E" stroke="#06101F" stroke-width="2.5"/>
+
+  <!-- Sculpted fuel tank -->
+  <path d="M 136 66 C 148 42, 186 36, 218 46 L 226 68 L 142 74 Z" fill="url(#fairingWhite)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 148 56 C 166 44, 194 42, 216 50 L 218 58 C 194 52, 168 54, 146 64 Z" fill="url(#panelBlue)"/>
+
+  <!-- Original varsity-patch badge on the tank -->
+  <g transform="translate(178, 56)">
+    <path d="M 0 -10 L 9 -6 L 7 6 L 0 11 L -7 6 L -9 -6 Z" fill="#06101F" stroke="#FFB547" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M 0 -6 L 2 -2 L 6 0 L 2 2 L 0 6 L -2 2 L -6 0 L -2 -2 Z" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Main aerodynamic side fairing & nose cone -->
+  <path d="M 148 70 L 224 54 L 284 44 L 302 64 L 290 88 L 246 118 L 194 126 L 154 114 Z" fill="url(#fairingWhite)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- Bold blue racing side panels & aero gill -->
+  <path d="M 156 104 L 212 96 L 274 70 L 294 68 L 286 86 L 244 114 L 192 122 L 156 112 Z" fill="url(#panelBlue)"/>
+  <path d="M 164 82 L 192 78 L 186 96 L 160 98 Z" fill="#06101F"/>
+  <path d="M 168 85 L 188 82 L 184 93 L 165 95 Z" fill="#0B2A4A"/>
+
+  <!-- Aerodynamic windscreen -->
+  <path d="M 222 46 C 236 22, 268 18, 288 38 L 282 47 L 226 54 Z" fill="url(#windscreen)" stroke="#00AEEF" stroke-width="2"/>
+  <path d="M 234 40 C 246 28, 264 26, 276 36" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- Clip-on handlebar -->
+  <path d="M 218 46 L 234 38 L 242 42 L 224 52 Z" fill="#1C314D" stroke="#06101F" stroke-width="2"/>
+  <circle cx="218" cy="48" r="5" fill="#06101F" stroke="#00AEEF" stroke-width="1.5"/>
+
+  <!-- Sharp LED headlight slit -->
+  <path d="M 278 52 L 298 58 L 295 66 L 272 60 Z" fill="#06101F"/>
+  <path d="M 279 54 L 296 59 L 294 63 L 276 58 Z" fill="#FFFFFF"/>
+  <path d="M 276 58 L 294 63 L 292 65 L 274 60 Z" fill="#00AEEF"/>
+
+  <!-- Big bold race number 9 on side fairing -->
+  <g transform="translate(226, 86) skewX(-12)">
+    <path d="M -14 -16 C -14 -24, 14 -24, 14 -14 L 10 12 C 8 22, -12 22, -14 14 L -6 12 C -5 15, 2 15, 3 10 L 5 2 C 0 5, -14 4, -14 -8 Z M -6 -10 C -6 -4, 4 -4, 5 -9 C 6 -15, -6 -16, -6 -10 Z" fill="#06101F" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+</svg>

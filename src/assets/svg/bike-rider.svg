@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 200" width="180" height="200">
+  <defs>
+    <linearGradient id="suitWhite" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CFE2F5"/>
+    </linearGradient>
+    <linearGradient id="suitBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22C8FF"/>
+      <stop offset="100%" stop-color="#0082C8"/>
+    </linearGradient>
+    <linearGradient id="visor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00AEEF"/>
+      <stop offset="35%" stop-color="#0B2A4A"/>
+      <stop offset="100%" stop-color="#040A14"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Racing boot & lower leg -->
+  <path d="M 62 146 L 86 156 L 78 184 L 54 184 L 56 168 Z" fill="#0B1B33" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 54 176 L 84 178 L 88 188 L 52 188 Z" fill="#06101F"/>
+  <path d="M 64 156 L 80 162 L 76 172 L 62 168 Z" fill="#00AEEF"/>
+
+  <!-- Bent thigh & knee slider -->
+  <path d="M 46 120 C 66 116, 98 122, 108 142 C 110 152, 92 162, 74 158 L 44 138 Z" fill="url(#suitWhite)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 88 134 C 100 134, 108 142, 104 150 C 98 156, 86 152, 84 144 Z" fill="#06101F"/>
+  <path d="M 92 138 L 101 144" stroke="#FFB547" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Rider torso & aero back hump -->
+  <path d="M 38 118 C 36 86, 62 56, 98 54 L 122 72 C 112 96, 88 122, 54 130 Z" fill="url(#suitWhite)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Aero speed hump -->
+  <path d="M 44 82 C 54 62, 76 48, 96 50 L 92 64 C 74 66, 58 76, 46 92 Z" fill="url(#suitBlue)" stroke="#06101F" stroke-width="2.5"/>
+  <!-- Side suit stripe -->
+  <path d="M 52 114 L 104 72 L 114 82 L 66 124 Z" fill="url(#suitBlue)"/>
+
+  <!-- Forward-reaching arm & racing glove -->
+  <path d="M 92 64 L 124 88 L 154 94 L 150 108 L 114 104 L 82 82 Z" fill="url(#suitWhite)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 96 70 L 122 90 L 116 98 L 90 78 Z" fill="url(#suitBlue)"/>
+  <!-- Glove -->
+  <path d="M 146 92 L 166 94 L 168 106 L 146 108 Z" fill="#06101F" stroke="#00AEEF" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Full-face racing helmet -->
+  <g transform="translate(116, 44)">
+    <path d="M -26 4 C -26 -22, 10 -28, 28 -12 C 36 -4, 36 14, 24 22 C 12 28, -14 26, -24 16 Z" fill="url(#suitWhite)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+    <!-- Helmet blue aero stripe -->
+    <path d="M -22 -4 C -8 -18, 12 -18, 24 -8 L 18 -2 C 6 -10, -8 -8, -20 4 Z" fill="url(#suitBlue)"/>
+    <!-- Helmet rear spoiler -->
+    <path d="M -30 -4 L -18 -14 L -16 -4 L -26 4 Z" fill="#00AEEF" stroke="#06101F" stroke-width="2"/>
+    <!-- Tinted racing visor -->
+    <path d="M 4 -8 L 30 -6 C 34 2, 32 10, 24 14 L 4 10 Z" fill="url(#visor)" stroke="#06101F" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Visor specular glint -->
+    <path d="M 10 -4 L 24 -2 L 22 2 L 9 0 Z" fill="#FFFFFF" opacity="0.72"/>
+  </g>
+</svg>

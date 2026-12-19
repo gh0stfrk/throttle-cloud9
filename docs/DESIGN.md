@@ -1,0 +1,67 @@
+# Game design
+
+Working title: **Redline**. The name may change, so keep it in one constant.
+
+A fan walks up to an event booth, picks up a controller, and races a motorcycle over a fixed course against the clock and a ghost rider. A ride lasts up to 60 seconds. Anyone can play with one trigger and one stick. Experts gain time with manual gears and clutch.
+
+**The problem it solves:** booth staff need something that draws a crowd, keeps the line moving, needs no explaining, and resets itself between players.
+
+## The run
+
+1. **Attract:** the ghost rides the course while the screen shows the time to beat. Any button continues.
+2. **Mode:** Rookie (automatic) or Pro (manual). Each has its own leaderboard and ghost.
+3. **Start lights:** red lights, a random 1-2.5 s wait, then green. The clock starts at green.
+4. **Ride:** hills, ramps and a finish line. Side view, left to right, the same course every time.
+5. **End:** cross the finish line or reach 60 s.
+6. **Score:** time, rank, gap to the ghost and reaction time. Top 10 enter three initials.
+7. Back to attract. After 15 s without input, any screen except the ride returns to attract by itself.
+
+### Rules
+
+- **Reaction time:** from green to the first throttle in Rookie, or the clutch release in Pro. Going before green is a false start and adds 0.50 s.
+- **Crash:** after about 1 s, the rider restarts upright and stopped at the last checkpoint. The clock keeps running. Checkpoints are about 100 m apart, on flat ground.
+- **Boost:** fills from wheelies, clean landings and, in Pro, shifts made close to the redline. Rookie fires it automatically when full. Pro fires it with B. It adds about 30% drive for 1.5 s.
+- **Ranking:** finishers by time, then non-finishers by distance.
+- **Course length:** tuned so a clean Rookie ride takes 45-50 s.
+
+## Controls
+
+| Action | Controller | Keyboard | Mode |
+|---|---|---|---|
+| Throttle (analog) | RT | W / Up | Both |
+| Brake (analog) | LT | S / Down | Both |
+| Lean back / forward | Left stick | A D / Left Right | Both |
+| Shift up / down | RB / LB | E / Q | Pro |
+| Clutch (hold) | A | Space | Pro |
+| Boost | B | F | Pro |
+| Confirm in menus | A | Enter | Both |
+
+## Look
+
+Bold, punchy and full of motion, for a young crowd. **No clouds anywhere.**
+
+| Name | Hex | Use |
+|---|---|---|
+| Blue | `#00AEEF` | Road lines, UI accents, bike panels |
+| White | `#FFFFFF` | Bike body, text |
+| Night navy | `#06101F` | Sky, background |
+| Mid navy | `#0B2A4A` | Depth layers |
+| Amber | `#FFB547` | Boost, new best, score |
+| Pink | `#FF318C` | New record moments only |
+
+- **Road:** a thick road face under the wheels, with glowing blue lines that stretch into streaks as speed rises.
+- **Bike:** white body, blue panels, a big race number 9, hand-drawn doodles drifting slowly across the fairing, a varsity-patch badge on the tank. All original drawings.
+- **Sky:** navy with twinkling four-point stars and two or three depth layers of simple shapes. It turns bluer while the player is ahead of the ghost.
+- **Pop-ups:** tilted stickers such as "CLEAN LANDING!" and "+20 BOOST".
+- **Effects:** screen shake and color offset in short bursts only, never constant. Provide one setting that turns both off.
+- **Type:** JetBrains Mono for numbers, a varsity-style font for GO, FINISH and the leaderboard.
+- Text must be readable from 3 metres away.
+
+## Booth features
+
+- Full screen, fully offline, and ready in under 5 minutes.
+- A second window shows the live leaderboard on another monitor of the same computer.
+- Sponsor panels on trackside boards and the attract screen come from one JSON file. We ship made-up placeholder sponsors.
+- A hidden operator control clears today's leaderboard, with a confirmation.
+- Unplugging the controller during a ride pauses the game until it's back.
+- The score screen can show a QR code whose link holds the result. The booth itself needs no internet and stores no personal data beyond initials.

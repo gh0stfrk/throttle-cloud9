@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 160" width="48" height="160">
+  <defs>
+    <linearGradient id="forkUpper" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0B2A4A"/>
+      <stop offset="50%" stop-color="#275080"/>
+      <stop offset="100%" stop-color="#081A33"/>
+    </linearGradient>
+    <linearGradient id="forkGold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#D48A1C"/>
+      <stop offset="45%" stop-color="#FFD480"/>
+      <stop offset="100%" stop-color="#B06C10"/>
+    </linearGradient>
+  </defs>
+  <!-- Upper triple-clamp & anodized outer fork tube -->
+  <rect x="12" y="6" width="24" height="82" rx="6" fill="url(#forkUpper)" stroke="#06101F" stroke-width="3"/>
+  <rect x="12" y="24" width="24" height="10" fill="#00AEEF"/>
+  <!-- Lower gold stanchion -->
+  <rect x="16" y="84" width="16" height="58" rx="3" fill="url(#forkGold)" stroke="#06101F" stroke-width="2.5"/>
+  <!-- Bottom axle lug -->
+  <rect x="10" y="136" width="28" height="18" rx="6" fill="#DCEAF8" stroke="#06101F" stroke-width="3"/>
+  <circle cx="24" cy="145" r="5" fill="#0B2A4A"/>
+</svg>

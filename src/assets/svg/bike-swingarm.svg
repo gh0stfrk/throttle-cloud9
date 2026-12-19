@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 48" width="160" height="48">
+  <defs>
+    <linearGradient id="swingarmMetal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4A74A5"/>
+      <stop offset="50%" stop-color="#1E3B61"/>
+      <stop offset="100%" stop-color="#0D1F38"/>
+    </linearGradient>
+  </defs>
+  <!-- Chain line -->
+  <line x1="18" y1="14" x2="142" y2="18" stroke="#06101F" stroke-width="5" stroke-dasharray="6 4"/>
+  <!-- Sculpted aluminum swingarm -->
+  <path d="M 10 18 L 144 10 L 152 24 L 144 38 L 10 34 Z" fill="url(#swingarmMetal)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 28 22 L 128 17 L 128 27 L 28 29 Z" fill="#0B2A4A" stroke="#00AEEF" stroke-width="1.6"/>
+  <!-- Pivot and axle blocks -->
+  <circle cx="140" cy="24" r="8" fill="#DCEAF8" stroke="#06101F" stroke-width="2.5"/>
+  <circle cx="20" cy="26" r="7" fill="#DCEAF8" stroke="#06101F" stroke-width="2.5"/>
+  <circle cx="20" cy="26" r="3" fill="#00AEEF"/>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Original hand-drawn racing doodles for drifting fairing texture -->
+  <g fill="none" stroke="#00AEEF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.42">
+    <!-- Lightning bolt -->
+    <path d="M 22 18 L 36 14 L 28 32 L 42 28 L 20 54 L 26 36 L 14 38 Z"/>
+    <!-- 4-point star -->
+    <path d="M 114 26 L 118 36 L 128 40 L 118 44 L 114 54 L 110 44 L 100 40 L 110 36 Z"/>
+    <!-- Speed chevron arrows -->
+    <path d="M 74 72 L 88 80 L 74 88 M 86 72 L 100 80 L 86 88"/>
+    <!-- Hand-drawn squiggle -->
+    <path d="M 18 110 Q 28 98, 38 110 T 58 110 T 78 110"/>
+    <!-- Orbit ring -->
+    <ellipse cx="126" cy="116" rx="18" ry="8" transform="rotate(-24 126 116)"/>
+    <circle cx="126" cy="116" r="3" fill="#00AEEF"/>
+    <!-- Diagonal speed hashes -->
+    <path d="M 64 24 L 74 14 M 72 28 L 82 18"/>
+    <path d="M 102 142 L 112 132 M 110 146 L 120 136"/>
+  </g>
+  <g fill="#0B2A4A" opacity="0.22">
+    <!-- Mini checkered fragment -->
+    <rect x="26" y="132" width="8" height="8"/>
+    <rect x="42" y="132" width="8" height="8"/>
+    <rect x="34" y="140" width="8" height="8"/>
+    <rect x="132" y="64" width="7" height="7"/>
+    <rect x="139" y="71" width="7" height="7"/>
+  </g>
+</svg>

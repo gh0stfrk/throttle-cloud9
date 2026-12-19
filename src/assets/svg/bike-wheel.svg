@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <radialGradient id="tireGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="62%" stop-color="#070E1A"/>
+      <stop offset="84%" stop-color="#172840"/>
+      <stop offset="100%" stop-color="#050B14"/>
+    </radialGradient>
+    <radialGradient id="rotorGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3E5C80"/>
+      <stop offset="70%" stop-color="#9BB6D4"/>
+      <stop offset="100%" stop-color="#537299"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Racing slick tire -->
+  <circle cx="80" cy="80" r="76" fill="url(#tireGrad)" stroke="#040811" stroke-width="4"/>
+  <!-- Inner wheel well -->
+  <circle cx="80" cy="80" r="52" fill="#06101F" stroke="#223B5E" stroke-width="3"/>
+
+  <!-- Glowing #00AEEF racing rim tape (segmented so spin reads super clearly) -->
+  <circle cx="80" cy="80" r="53" fill="none" stroke="#00AEEF" stroke-width="5" stroke-dasharray="34 14" stroke-linecap="round"/>
+  <circle cx="80" cy="80" r="53" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="16 32" opacity="0.7"/>
+
+  <!-- Brake rotor -->
+  <circle cx="80" cy="80" r="34" fill="none" stroke="url(#rotorGrad)" stroke-width="9" stroke-dasharray="8 4"/>
+
+  <!-- 6-spoke split-Y alloy wheel spokes -->
+  <g stroke="#DCEAF8" stroke-width="5.5" stroke-linecap="round">
+    <line x1="80" y1="80" x2="80" y2="30"/>
+    <line x1="80" y1="80" x2="123" y2="55"/>
+    <line x1="80" y1="80" x2="123" y2="105"/>
+    <line x1="80" y1="80" x2="80" y2="130"/>
+    <line x1="80" y1="80" x2="37" y2="105"/>
+    <line x1="80" y1="80" x2="37" y2="55"/>
+  </g>
+  <g stroke="#00AEEF" stroke-width="2" stroke-linecap="round" opacity="0.7">
+    <line x1="80" y1="68" x2="80" y2="34"/>
+    <line x1="90" y1="74" x2="120" y2="57"/>
+    <line x1="90" y1="86" x2="120" y2="103"/>
+    <line x1="80" y1="92" x2="80" y2="126"/>
+    <line x1="70" y1="86" x2="40" y2="103"/>
+    <line x1="70" y1="74" x2="40" y2="57"/>
+  </g>
+
+  <!-- Central hub & axle nut -->
+  <circle cx="80" cy="80" r="15" fill="#162A45" stroke="#9BB6D4" stroke-width="3"/>
+  <circle cx="80" cy="80" r="7" fill="#FFB547" stroke="#06101F" stroke-width="2"/>
+</svg>

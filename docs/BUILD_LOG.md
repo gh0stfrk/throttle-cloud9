@@ -1,0 +1,21 @@
+# Build log
+
+A truthful record of what was built, with which tool, and what a person had to fix. It feeds the required tooling explanation and the AI workflow bonus prize, so add an entry the same day.
+
+Screenshots and short clips of the tools at work are worth saving too.
+
+| Date | Tool | What it did | What a person changed or decided |
+|---|---|---|---|
+| 2026-12-18 | Claude Code in VS Code (not a JetBrains tool) | Wrote the whole riding prototype: engine and gearbox, bike physics, sound, drawing | Chose the bike idea and the browser; tried it and asked for a stronger look |
+| 2026-12-19 | Claude web chat | Helped draft the design brief | Brought the brief into the repo |
+| 2026-12-19 | Claude Code in VS Code (not a JetBrains tool) | Wrote the design, physics spec and starting prompts for WebStorm | |
+| 2026-12-19 | WebStorm 2026.3 / Junie (agent: Junie) | Built the Throttle riding-only foundation: project setup, physics, controls, Pixi rendering and Web Audio | |
+| 2026-12-19 | WebStorm 2026.3 / Junie (agent: Junie) | Installed four agent skills (pixijs, level-design, game-feel, web-game-playtest) into `.agents/skills/` from pinned commits with their LICENSE/NOTICE files, reviewed them, added the Skills section to AGENTS.md and created docs/CREDITS.md. No game code changed | |
+| 2026-12-19 | WebStorm 2026.3 / Junie (agent: Junie) | Registered the front and rear wheel joints with the physics world so engine torque reaches the road; added Rookie/Pro ride regressions and joint-count coverage | |
+| 2026-12-19 | Air / Junie (agent: Junie) | Built an offline SVG asset pipeline (`src/assets/` manifest, registry, 8 standalone SVG assets, placeholder `sponsors.json`) and upgraded the renderer (`SkyLayer`, `RoadLayer`, `BikeRig`, `HudLayer`, `GameView`) to the `docs/DESIGN.md` palette with articulated suspension, drifting fairing doodles, parallax depth layers, neon speed streaks, and sticker pop-ups | |
+
+## Entry to copy
+
+| Date | Tool | What it did | What a person changed or decided |
+|---|---|---|---|
+| YYYY-MM-DD | WebStorm / Junie / Air (name the agent) | | |

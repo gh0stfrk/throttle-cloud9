@@ -1,0 +1,38 @@
+[
+  {
+    "id": "apex-fuel",
+    "name": "APEX FUEL",
+    "tagline": "HIGH OCTANE",
+    "accent": "#00AEEF"
+  },
+  {
+    "id": "kinetic-labs",
+    "name": "KINETIC LABS",
+    "tagline": "AERO DYNAMICS",
+    "accent": "#FFB547"
+  },
+  {
+    "id": "volt-line",
+    "name": "VOLT LINE",
+    "tagline": "ZERO LAG",
+    "accent": "#00AEEF"
+  },
+  {
+    "id": "nova-grip",
+    "name": "NOVA GRIP",
+    "tagline": "TRACK COMPOUND",
+    "accent": "#FFFFFF"
+  },
+  {
+    "id": "pulse-gear",
+    "name": "PULSE GEAR",
+    "tagline": "PRO TELEMETRY",
+    "accent": "#FFB547"
+  },
+  {
+    "id": "stride-tech",
+    "name": "STRIDE TECH",
+    "tagline": "BUILT FOR SPEED",
+    "accent": "#00AEEF"
+  }
+]
