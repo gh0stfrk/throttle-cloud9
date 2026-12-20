@@ -12,7 +12,13 @@ Copied unchanged into `.agents/skills/`. Each folder keeps its upstream `LICENSE
 | level-design | `.agents/skills/level-design` | [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/tree/47ad654288b1dfa9056d8109af64e0e337e9e4d9/skills/disciplines/level-design) | `47ad654288b1dfa9056d8109af64e0e337e9e4d9` | Apache-2.0 |
 | game-feel | `.agents/skills/game-feel` | [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/tree/47ad654288b1dfa9056d8109af64e0e337e9e4d9/skills/disciplines/game-feel) | `47ad654288b1dfa9056d8109af64e0e337e9e4d9` | Apache-2.0 |
 | web-game-playtest | `.agents/skills/web-game-playtest` | [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/tree/47ad654288b1dfa9056d8109af64e0e337e9e4d9/skills/web-engines/web-game-playtest) | `47ad654288b1dfa9056d8109af64e0e337e9e4d9` | Apache-2.0 |
+| game-ui-ux | `.agents/skills/game-ui-ux` | [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) | installed via `skills` CLI | Apache-2.0 |
 
 ## Fonts, sounds and images
 
-None yet. All art is drawn in code and all sound is generated with Web Audio.
+| Asset | Package / Path | Source | License |
+|---|---|---|---|
+| Chakra Petch (600, 700, 700-italic) | `@fontsource/chakra-petch` | [Fontsource / Google Fonts](https://fontsource.org/fonts/chakra-petch) | SIL OFL-1.1 |
+| JetBrains Mono (600, 700) | `@fontsource/jetbrains-mono` | [Fontsource / JetBrains](https://fontsource.org/fonts/jetbrains-mono) | SIL OFL-1.1 |
+
+All other art is drawn in code/SVG and all sound is generated with Web Audio.

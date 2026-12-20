@@ -4,7 +4,7 @@ You are the art director for a small browser game. Design its visual style, then
 
 A side-view 2D motorcycle time trial, played with a controller at a busy gaming event. The bike rides left to right over hills and ramps at night, racing a ghost rider and a 60-second clock. Players do wheelies, land jumps and crash spectacularly. Most are teens and young adults. People walking past should want to stop and watch.
 
-The working title is REDLINE. It may change, so design the title last.
+The title is THROTTLE.
 
 ## The style
 

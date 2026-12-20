@@ -1,3 +1,4 @@
+import brandLogoUrl from '../assets/svg/brand-logo.svg';
 import { getTrack, TRACKS, type TrackId } from '../sim/course';
 import type { RideMode } from '../sim/input';
 import type { SimulationSnapshot } from '../sim/sim';
@@ -14,6 +15,8 @@ export interface OverlayCallbacks {
   onNextTrack: () => void;
   onToggleMode: () => void;
   onClose: () => void;
+  onToggleMute?: () => boolean;
+  onUiCue?: (cue: 'uiNav' | 'uiConfirm' | 'uiBack' | 'uiMode') => void;
 }
 
 export class OverlayUI {
@@ -27,6 +30,7 @@ export class OverlayUI {
   private activeTrackId: TrackId = TRACKS[0].id;
   private activeMode: RideMode = 'rookie';
   private gamepadConnected = false;
+  private audioMuted = false;
   private focusedTrackIndex = 0;
   private focusedResultsAction: ResultsActionId = 'restart';
   private lastResultSnapshot: SimulationSnapshot | null = null;
@@ -40,10 +44,10 @@ export class OverlayUI {
     this.callbacks = callbacks;
 
     this.root = document.createElement('div');
-    this.root.className = 'redline-overlay-root';
+    this.root.className = 'throttle-overlay-root';
 
     this.quickBar = document.createElement('div');
-    this.quickBar.className = 'redline-quickbar';
+    this.quickBar.className = 'throttle-quickbar';
     this.renderQuickBar();
     this.quickBar.addEventListener('click', (event) => {
       const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-action]');
@@ -54,10 +58,13 @@ export class OverlayUI {
         this.close();
         this.callbacks.onRestart();
       }
+      if (target.dataset.action === 'mute' && this.callbacks.onToggleMute) {
+        this.setAudioMuted(this.callbacks.onToggleMute());
+      }
     });
 
     this.modalBackdrop = document.createElement('div');
-    this.modalBackdrop.className = 'redline-modal-backdrop hidden';
+    this.modalBackdrop.className = 'throttle-modal-backdrop hidden';
 
     this.root.append(this.quickBar, this.modalBackdrop);
     parent.appendChild(this.root);
@@ -79,6 +86,12 @@ export class OverlayUI {
   setGamepadConnected(connected: boolean): void {
     if (this.gamepadConnected === connected) return;
     this.gamepadConnected = connected;
+    this.renderQuickBar();
+  }
+
+  setAudioMuted(muted: boolean): void {
+    if (this.audioMuted === muted) return;
+    this.audioMuted = muted;
     this.renderQuickBar();
   }
 
@@ -126,20 +139,28 @@ export class OverlayUI {
   }
 
   handleAction(action: GamepadAction): boolean {
-    if (this.screen === 'tracks') return this.handleTracksAction(action);
-    if (this.screen === 'leaderboard') return this.handleLeaderboardAction(action);
-    if (this.screen === 'results') return this.handleResultsAction(action);
-    return false;
+    let handled = false;
+    if (this.screen === 'tracks') handled = this.handleTracksAction(action);
+    else if (this.screen === 'leaderboard') handled = this.handleLeaderboardAction(action);
+    else if (this.screen === 'results') handled = this.handleResultsAction(action);
+
+    if (handled && this.callbacks.onUiCue) {
+      if (action === 'confirm' || action === 'restart') this.callbacks.onUiCue('uiConfirm');
+      else if (action === 'back') this.callbacks.onUiCue('uiBack');
+      else if (action === 'mode') this.callbacks.onUiCue('uiMode');
+      else this.callbacks.onUiCue('uiNav');
+    }
+    return handled;
   }
 
   private renderQuickBar(): void {
     const tracksKey = this.gamepadConnected ? 'START' : 'T';
     const boardKey = this.gamepadConnected ? 'VIEW' : 'L';
-    const restartKey = this.gamepadConnected ? 'X' : 'R';
+    const soundLabel = this.audioMuted ? 'MUTED' : 'SFX';
     this.quickBar.innerHTML = `
-      <button type="button" class="rl-pill-btn" data-action="restart">RESTART [${restartKey}]</button>
-      <button type="button" class="rl-pill-btn" data-action="tracks">TRACKS [${tracksKey}]</button>
-      <button type="button" class="rl-pill-btn" data-action="leaderboard">LEADERBOARD [${boardKey}]</button>
+      <button type="button" class="rl-mini-trigger" data-action="tracks"><span class="rl-keycap">${tracksKey}</span><span>TRACKS</span></button>
+      <button type="button" class="rl-mini-trigger" data-action="leaderboard"><span class="rl-keycap">${boardKey}</span><span>BOARD</span></button>
+      <button type="button" class="rl-mini-trigger ${this.audioMuted ? 'is-muted' : ''}" data-action="mute"><span class="rl-keycap">U</span><span>${soundLabel}</span></button>
     `;
   }
 
@@ -375,18 +396,28 @@ export class OverlayUI {
     this.modalBackdrop.classList.remove('hidden');
     this.modalBackdrop.innerHTML = `
       <div class="rl-modal rl-modal-wide">
-        <div class="rl-modal-header">
-          <div>
-            <div class="rl-kicker">SELECT CIRCUIT · ${this.activeMode.toUpperCase()} MODE</div>
-            <h2 class="rl-title">RACE TRACKS</h2>
+        <div class="rl-brand-bar">
+          <div class="rl-brand-left">
+            <img class="rl-brand-logo" src="${brandLogoUrl}" alt="THROTTLE" />
+            <span class="rl-brand-sep"></span>
+            <div>
+              <div class="rl-kicker">SELECT CIRCUIT · ${this.activeMode.toUpperCase()}</div>
+              <h2 class="rl-title">RACE TRACKS</h2>
+            </div>
           </div>
           <div class="rl-header-actions">
-            <button type="button" class="rl-close-btn rl-mode-btn" data-toggle-mode>MODE: ${this.activeMode.toUpperCase()} [Y / M]</button>
-            <button type="button" class="rl-close-btn" data-close>CLOSE [B / ESC]</button>
+            <button type="button" class="rl-close-btn rl-mode-btn" data-toggle-mode>${this.activeMode.toUpperCase()} <span class="rl-btn-key">Y / M</span></button>
+            <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">B / ESC</span></button>
           </div>
         </div>
         <div class="rl-track-grid">${cardsHtml}</div>
-        <div class="rl-modal-hints">D-PAD / STICK: MOVE · A / ENTER: SELECT TRACK · Y / M: MODE · X / R: RESTART · B / ESC: CLOSE</div>
+        <div class="rl-modal-hints">
+          <span><kbd>D-PAD</kbd> MOVE</span>
+          <span><kbd>A</kbd> SELECT</span>
+          <span><kbd>Y</kbd> MODE</span>
+          <span><kbd>X</kbd> RESTART</span>
+          <span><kbd>B</kbd> CLOSE</span>
+        </div>
       </div>
     `;
 
@@ -410,34 +441,45 @@ export class OverlayUI {
 
   private renderLeaderboardModal(): void {
     const entries = this.leaderboard.getEntries(this.activeTrackId, this.activeMode);
+    const activeTrack = getTrack(this.activeTrackId);
     const trackTabs = TRACKS.map((track) => `
       <button type="button" class="rl-tab ${track.id === this.activeTrackId ? 'active rl-focused' : ''}" data-lb-track="${track.id}">
-        ${escapeHtml(track.name)}
+        <span>${escapeHtml(track.name)}</span>
       </button>
     `).join('');
 
     const modeTabs = (['rookie', 'pro'] as const).map((mode) => `
       <button type="button" class="rl-tab rl-tab-mode ${mode === this.activeMode ? 'active' : ''}" data-lb-mode="${mode}">
-        ${mode.toUpperCase()}
+        <span>${mode.toUpperCase()}</span>
       </button>
     `).join('');
 
     this.modalBackdrop.classList.remove('hidden');
     this.modalBackdrop.innerHTML = `
-      <div class="rl-modal rl-modal-wide">
-        <div class="rl-modal-header">
-          <div>
-            <div class="rl-kicker">TOP 10 STANDINGS</div>
-            <h2 class="rl-title">LEADERBOARD</h2>
+      <div class="rl-modal rl-modal-leaderboard">
+        <div class="rl-brand-bar">
+          <div class="rl-brand-left">
+            <img class="rl-brand-logo" src="${brandLogoUrl}" alt="THROTTLE" />
+            <span class="rl-brand-sep"></span>
+            <div>
+              <div class="rl-kicker">${escapeHtml(activeTrack.name)} · ${this.activeMode.toUpperCase()}</div>
+              <h2 class="rl-title">TOP 10 STANDINGS</h2>
+            </div>
           </div>
-          <button type="button" class="rl-close-btn" data-close>CLOSE [B / ESC]</button>
+          <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">B / ESC</span></button>
         </div>
-        <div class="rl-tabs-row">
+        <div class="rl-filter-bar">
           <div class="rl-tabs-group">${trackTabs}</div>
-          <div class="rl-tabs-group">${modeTabs}</div>
+          <div class="rl-tabs-group rl-mode-switch">${modeTabs}</div>
         </div>
-        ${renderLeaderboardTableHtml(entries, null)}
-        <div class="rl-modal-hints">LB / RB / D-PAD: TRACK · Y / UP-DOWN: ROOKIE / PRO · X / R: RESTART · START / T: TRACKS · B / ESC: CLOSE</div>
+        ${renderLeaderboardTowerHtml(entries, null, 'full')}
+        <div class="rl-modal-hints">
+          <span><kbd>LB / RB</kbd> TRACK</span>
+          <span><kbd>Y</kbd> MODE</span>
+          <span><kbd>X / R</kbd> RESTART</span>
+          <span><kbd>START / T</kbd> TRACKS</span>
+          <span><kbd>B / ESC</kbd> CLOSE</span>
+        </div>
       </div>
     `;
 
@@ -466,82 +508,136 @@ export class OverlayUI {
     const entries = this.leaderboard.getEntries(snap.trackId, snap.mode);
     const qualifies = this.leaderboard.qualifiesForTop10(snap.trackId, snap.mode, b.totalPoints, finished);
 
+    const parDelta = snap.finishTimeSeconds - track.parTimeSeconds;
+    const parBadgeHtml = finished
+      ? `<span class="rl-par-delta ${parDelta <= 0 ? 'is-fast' : 'is-slow'}">${parDelta <= 0 ? '' : '+'}${parDelta.toFixed(2)}s PAR</span>`
+      : `<span class="rl-par-delta is-dnf">DNF</span>`;
+
     const recordBanner = this.submittedIsRecord
-      ? `<div class="rl-record-banner">NEW TRACK RECORD! #1</div>`
+      ? `<div class="rl-saved-strip is-record"><span class="rl-saved-tag">NEW TRACK RECORD</span><span class="rl-saved-rank">#1</span></div>`
       : this.submittedRank > 0
-        ? `<div class="rl-saved-banner">SAVED TO LEADERBOARD · RANK #${this.submittedRank}</div>`
+        ? `<div class="rl-saved-strip"><span class="rl-saved-tag">SCORE SAVED</span><span class="rl-saved-rank">RANK #${this.submittedRank}</span></div>`
         : '';
 
     const submitSection = !this.submittedEntryId && qualifies
       ? `
-        <form class="rl-tag-form" data-tag-form>
-          <label class="rl-tag-label" for="rl-tag-input">TOP 10 QUALIFIER · TYPE 3 INITIALS (KEYBOARD) · ENTER TO SAVE</label>
-          <div class="rl-tag-row">
+        <form class="rl-qualify-bar" data-tag-form>
+          <div class="rl-qualify-copy">
+            <span class="rl-qualify-kicker">TOP 10 QUALIFIER</span>
+            <label class="rl-qualify-sub" for="rl-tag-input">TYPE 3 INITIALS</label>
+          </div>
+          <div class="rl-qualify-controls">
             <input id="rl-tag-input" class="rl-tag-input" type="text" maxlength="3" value="${escapeHtml(this.lastTag)}" autocomplete="off" spellcheck="false" />
-            <button type="submit" class="rl-btn rl-btn-amber ${this.focusedResultsAction === 'save' ? 'rl-focused' : ''}" data-res-save>SAVE SCORE</button>
+            <button type="submit" class="rl-btn rl-btn-amber ${this.focusedResultsAction === 'save' ? 'rl-focused' : ''}" data-res-save><span>SAVE</span></button>
           </div>
         </form>
       `
       : recordBanner;
 
     const breakdownRows: Array<[string, string, string?]> = [
-      ['Distance', `+${b.distancePoints.toLocaleString()}`],
-      [`Stunts (${snap.cleanLandings} clean, ${snap.wheelies} wheelies)`, `+${b.stuntPoints.toLocaleString()}`],
-      [`Checkpoints (${snap.checkpointsPassed})`, `+${b.checkpointPoints.toLocaleString()}`],
+      ['DISTANCE', `+${b.distancePoints.toLocaleString()}`],
+      ['STUNTS', `+${b.stuntPoints.toLocaleString()}`],
+      ['CHECKPOINTS', `+${b.checkpointPoints.toLocaleString()}`],
     ];
-    if (b.completionBonus > 0) breakdownRows.push(['Finish Bonus', `+${b.completionBonus.toLocaleString()}`]);
-    if (b.timeBonus > 0) breakdownRows.push(['Speed Time Bonus', `+${b.timeBonus.toLocaleString()}`]);
-    if (b.parBonus > 0) breakdownRows.push([`Beat Par (${track.parTimeSeconds}s)`, `+${b.parBonus.toLocaleString()}`, 'amber']);
-    if (b.cleanRunBonus > 0) breakdownRows.push(['Zero-Crash Run', `+${b.cleanRunBonus.toLocaleString()}`, 'amber']);
-    if (b.proBonus > 0) breakdownRows.push(['Pro Manual Bonus (25%)', `+${b.proBonus.toLocaleString()}`, 'amber']);
-    if (b.crashPenalty > 0) breakdownRows.push([`Crashes (${snap.crashCount})`, `-${b.crashPenalty.toLocaleString()}`, 'pink']);
+    if (b.completionBonus > 0) breakdownRows.push(['FINISH BONUS', `+${b.completionBonus.toLocaleString()}`]);
+    if (b.timeBonus > 0) breakdownRows.push(['SPEED BONUS', `+${b.timeBonus.toLocaleString()}`]);
+    if (b.parBonus > 0) breakdownRows.push(['BEAT PAR', `+${b.parBonus.toLocaleString()}`, 'amber']);
+    if (b.cleanRunBonus > 0) breakdownRows.push(['ZERO CRASH', `+${b.cleanRunBonus.toLocaleString()}`, 'amber']);
+    if (b.proBonus > 0) breakdownRows.push(['PRO +25%', `+${b.proBonus.toLocaleString()}`, 'amber']);
+    if (b.crashPenalty > 0) breakdownRows.push(['CRASH PENALTY', `-${b.crashPenalty.toLocaleString()}`, 'pink']);
 
     const breakdownHtml = breakdownRows.map(([label, val, tone]) => `
-      <div class="rl-bd-row">
-        <span>${escapeHtml(label)}</span>
-        <span class="${tone ? `rl-tone-${tone}` : ''}">${escapeHtml(val)}</span>
+      <div class="rl-ledger-row">
+        <span class="rl-ledger-label">${escapeHtml(label)}</span>
+        <span class="rl-ledger-dots"></span>
+        <span class="rl-ledger-val ${tone ? `rl-tone-${tone}` : ''}">${escapeHtml(val)}</span>
       </div>
     `).join('');
 
     this.modalBackdrop.classList.remove('hidden');
     this.modalBackdrop.innerHTML = `
       <div class="rl-modal rl-modal-results">
-        <div class="rl-results-hero">
-          <div>
-            <div class="rl-kicker">${escapeHtml(track.name)} · ${snap.mode.toUpperCase()} MODE</div>
-            <h2 class="rl-title ${finished ? 'rl-tone-amber' : 'rl-tone-pink'}">${finished ? 'FINISH!' : 'TIME UP!'}</h2>
+        <div class="rl-brand-bar">
+          <div class="rl-brand-left">
+            <img class="rl-brand-logo" src="${brandLogoUrl}" alt="THROTTLE" />
+            <span class="rl-brand-sep"></span>
+            <div class="rl-track-pill">
+              <span class="rl-track-pill-name">${escapeHtml(track.name)}</span>
+              <span class="rl-track-pill-mode ${snap.mode === 'pro' ? 'is-pro' : ''}">${snap.mode.toUpperCase()}</span>
+            </div>
           </div>
-          <div class="rl-hero-stats">
-            <div class="rl-stat-box">
-              <div class="rl-stat-label">POINTS</div>
-              <div class="rl-stat-val rl-tone-amber">${b.totalPoints.toLocaleString()}</div>
-            </div>
-            <div class="rl-stat-box">
-              <div class="rl-stat-label">TIME</div>
-              <div class="rl-stat-val">${snap.finishTimeSeconds.toFixed(2)}s</div>
-            </div>
-            <div class="rl-grade-badge rl-grade-${b.grade.toLowerCase()}">${b.grade}</div>
+          <div class="rl-status-stamp ${finished ? 'is-finish' : 'is-timeout'}">
+            <span>${finished ? 'FINISH' : 'TIME UP'}</span>
           </div>
         </div>
 
-        <div class="rl-results-cols">
-          <div class="rl-col">
-            <div class="rl-section-title">SCORE BREAKDOWN</div>
-            <div class="rl-bd-list">${breakdownHtml}</div>
+        <div class="rl-hero-strip">
+          <div class="rl-hero-grade">
+            <div class="rl-grade-shield rl-grade-${b.grade.toLowerCase()}"><span>${b.grade}</span></div>
+          </div>
+          <div class="rl-hero-metric rl-hero-score">
+            <div class="rl-hero-label">TOTAL SCORE</div>
+            <div class="rl-hero-value rl-tone-amber">${b.totalPoints.toLocaleString()} <span class="rl-hero-unit">PTS</span></div>
+          </div>
+          <div class="rl-hero-divider"></div>
+          <div class="rl-hero-metric rl-hero-time">
+            <div class="rl-hero-label">RUN TIME</div>
+            <div class="rl-hero-time-row">
+              <span class="rl-hero-value">${snap.finishTimeSeconds.toFixed(2)}s</span>
+              ${parBadgeHtml}
+            </div>
+          </div>
+        </div>
+
+        <div class="rl-results-grid">
+          <div class="rl-results-left">
+            <div class="rl-section-head">
+              <span class="rl-section-title">RUN TELEMETRY</span>
+            </div>
+            <div class="rl-run-chips">
+              <div class="rl-chip">
+                <span class="rl-chip-val">${snap.cleanLandings + snap.wheelies}</span>
+                <span class="rl-chip-label">STUNTS</span>
+              </div>
+              <div class="rl-chip">
+                <span class="rl-chip-val">${snap.checkpointsPassed}</span>
+                <span class="rl-chip-label">GATES</span>
+              </div>
+              <div class="rl-chip ${snap.crashCount > 0 ? 'is-warn' : ''}">
+                <span class="rl-chip-val">${snap.crashCount}</span>
+                <span class="rl-chip-label">CRASHES</span>
+              </div>
+            </div>
+            <div class="rl-ledger">${breakdownHtml}</div>
             ${submitSection}
           </div>
-          <div class="rl-col">
-            <div class="rl-section-title">${escapeHtml(track.name)} · TOP 10</div>
-            ${renderLeaderboardTableHtml(entries, this.submittedEntryId)}
+
+          <div class="rl-results-right">
+            <div class="rl-section-head">
+              <span class="rl-section-title">TOP 10 · ${escapeHtml(track.name)}</span>
+              <span class="rl-section-meta">${snap.mode.toUpperCase()}</span>
+            </div>
+            ${renderLeaderboardTowerHtml(entries, this.submittedEntryId, 'compact')}
           </div>
         </div>
 
-        <div class="rl-actions-row">
-          <button type="button" class="rl-btn rl-btn-blue ${this.focusedResultsAction === 'restart' ? 'rl-focused' : ''}" data-res-restart>RACE AGAIN [X / R]</button>
-          <button type="button" class="rl-btn rl-btn-amber ${this.focusedResultsAction === 'next' ? 'rl-focused' : ''}" data-res-next>NEXT TRACK [Y / N]</button>
-          <button type="button" class="rl-btn rl-btn-ghost ${this.focusedResultsAction === 'tracks' ? 'rl-focused' : ''}" data-res-tracks>ALL TRACKS [START / T]</button>
+        <div class="rl-results-footer">
+          <div class="rl-footer-hints">
+            <span><kbd>D-PAD</kbd> + <kbd>A</kbd> SELECT</span>
+            <span><kbd>B / ESC</kbd> CLOSE</span>
+          </div>
+          <div class="rl-actions-row">
+            <button type="button" class="rl-btn rl-btn-blue ${this.focusedResultsAction === 'restart' ? 'rl-focused' : ''}" data-res-restart>
+              <span>RACE AGAIN</span><span class="rl-btn-key">X / R</span>
+            </button>
+            <button type="button" class="rl-btn rl-btn-amber ${this.focusedResultsAction === 'next' ? 'rl-focused' : ''}" data-res-next>
+              <span>NEXT TRACK</span><span class="rl-btn-key">Y / N</span>
+            </button>
+            <button type="button" class="rl-btn rl-btn-ghost ${this.focusedResultsAction === 'tracks' ? 'rl-focused' : ''}" data-res-tracks>
+              <span>TRACKS</span><span class="rl-btn-key">START / T</span>
+            </button>
+          </div>
         </div>
-        <div class="rl-modal-hints">D-PAD / STICK + A: SELECT · X / R: RACE AGAIN · Y / N: NEXT TRACK · START / T: TRACKS · B / ESC: CLOSE</div>
       </div>
     `;
 
@@ -570,41 +666,80 @@ export class OverlayUI {
   }
 }
 
-function renderLeaderboardTableHtml(
+function renderLeaderboardTowerHtml(
   entries: readonly LeaderboardEntry[],
   highlightId: string | null,
+  variant: 'full' | 'compact',
 ): string {
   if (entries.length === 0) {
-    return `<div class="rl-empty">NO ENTRIES YET — FINISH A RUN TO CLAIM #1!</div>`;
+    return `<div class="rl-empty">NO STANDINGS YET — COMPLETE A RUN TO CLAIM P1</div>`;
   }
-  const rows = entries.map((entry, idx) => {
+
+  const topScore = Math.max(1, entries[0]?.score ?? 1);
+
+  if (variant === 'full') {
+    const podium = entries.slice(0, 3);
+    const rest = entries.slice(3, 10);
+
+    const podiumHtml = podium.map((entry, idx) => {
+      const rank = idx + 1;
+      const isHighlight = highlightId !== null && entry.id === highlightId;
+      const posStr = String(rank).padStart(2, '0');
+      return `
+        <div class="rl-podium-card rl-podium-${rank} ${isHighlight ? 'is-highlight' : ''}">
+          <div class="rl-podium-head">
+            <span class="rl-podium-pos">P${posStr}</span>
+            <span class="rl-mini-grade rl-grade-${entry.grade.toLowerCase()}">${entry.grade}</span>
+          </div>
+          <div class="rl-podium-tag">${escapeHtml(entry.tag)}</div>
+          <div class="rl-podium-score">${entry.score.toLocaleString()}<span>PTS</span></div>
+          <div class="rl-podium-time">${entry.finished ? `${entry.timeSeconds.toFixed(2)}s` : 'DNF'}</div>
+        </div>
+      `;
+    }).join('');
+
+    const restRowsHtml = rest.map((entry, idx) => {
+      const rank = idx + 4;
+      const isHighlight = highlightId !== null && entry.id === highlightId;
+      const barPct = Math.max(8, Math.round((entry.score / topScore) * 100));
+      return renderTowerRowHtml(entry, rank, barPct, isHighlight);
+    }).join('');
+
+    return `
+      <div class="rl-lb-full">
+        <div class="rl-podium-grid">${podiumHtml}</div>
+        ${rest.length > 0 ? `<div class="rl-tower-list">${restRowsHtml}</div>` : ''}
+      </div>
+    `;
+  }
+
+  const compactRowsHtml = entries.slice(0, 10).map((entry, idx) => {
     const rank = idx + 1;
     const isHighlight = highlightId !== null && entry.id === highlightId;
-    const rankClass = rank === 1 ? 'rl-rank-1' : rank <= 3 ? 'rl-rank-top' : '';
-    return `
-      <tr class="${isHighlight ? 'rl-row-highlight' : ''}">
-        <td class="rl-col-rank ${rankClass}">#${rank}</td>
-        <td class="rl-col-tag">${escapeHtml(entry.tag)}</td>
-        <td class="rl-col-grade"><span class="rl-mini-grade rl-grade-${entry.grade.toLowerCase()}">${entry.grade}</span></td>
-        <td class="rl-col-score">${entry.score.toLocaleString()}</td>
-        <td class="rl-col-time">${entry.finished ? `${entry.timeSeconds.toFixed(2)}s` : 'DNF'}</td>
-      </tr>
-    `;
+    const barPct = Math.max(10, Math.round((entry.score / topScore) * 100));
+    return renderTowerRowHtml(entry, rank, barPct, isHighlight);
   }).join('');
 
+  return `<div class="rl-tower-list is-compact">${compactRowsHtml}</div>`;
+}
+
+function renderTowerRowHtml(
+  entry: LeaderboardEntry,
+  rank: number,
+  barPct: number,
+  isHighlight: boolean,
+): string {
+  const posStr = String(rank).padStart(2, '0');
+  const posClass = rank === 1 ? 'is-p1' : rank === 2 ? 'is-p2' : rank === 3 ? 'is-p3' : '';
   return `
-    <table class="rl-table">
-      <thead>
-        <tr>
-          <th>RNK</th>
-          <th>TAG</th>
-          <th>GRD</th>
-          <th class="rl-num">POINTS</th>
-          <th class="rl-num">TIME</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
+    <div class="rl-tower-row ${posClass} ${isHighlight ? 'is-highlight' : ''}">
+      <div class="rl-tower-bar" style="width:${barPct}%"></div>
+      <span class="rl-tower-pos">${posStr}</span>
+      <span class="rl-tower-tag">${escapeHtml(entry.tag)}</span>
+      <span class="rl-mini-grade rl-grade-${entry.grade.toLowerCase()}">${entry.grade}</span>
+      <span class="rl-tower-score">${entry.score.toLocaleString()}</span>
+      <span class="rl-tower-time ${entry.finished ? '' : 'is-dnf'}">${entry.finished ? `${entry.timeSeconds.toFixed(2)}s` : 'DNF'}</span>
+    </div>
   `;
 }
 

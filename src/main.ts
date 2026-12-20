@@ -1,13 +1,18 @@
+import '@fontsource/chakra-petch/600.css';
+import '@fontsource/chakra-petch/700.css';
+import '@fontsource/chakra-petch/700-italic.css';
+import '@fontsource/jetbrains-mono/600.css';
+import '@fontsource/jetbrains-mono/700.css';
 import './style.css';
 import { Application } from 'pixi.js';
 import { loadGameAssets } from './assets/registry';
-import { DISPLAY, GAME_NAME, PHYSICS } from './config';
+import { BIKE, DISPLAY, GAME_NAME, PHYSICS } from './config';
 import { AudioEngine } from './platform/audio';
 import { InputController } from './platform/input';
 import { LeaderboardStore } from './platform/leaderboard';
 import { GameView } from './render/game-view';
 import { OverlayUI } from './render/overlay-ui';
-import { TRACKS, type TrackId } from './sim/course';
+import { courseHeightAt, TRACKS, type TrackId } from './sim/course';
 import { NEUTRAL_INPUT } from './sim/input';
 import { Simulation, type SimulationEvent } from './sim/sim';
 
@@ -27,6 +32,9 @@ async function startGame(): Promise<void> {
   app.ticker.stop();
   root.replaceChildren(app.canvas);
 
+  if (document.fonts?.ready) {
+    await document.fonts.ready;
+  }
   const assets = await loadGameAssets();
   const simulation = new Simulation('rookie');
   const inputController = new InputController();
@@ -36,35 +44,54 @@ async function startGame(): Promise<void> {
 
   let resultsOpenTimer = -1;
   let resultsShown = false;
+  let prevGear = 1;
+  let prevBoost = false;
+  let cleanLandingStreak = 0;
 
   const restartRun = (): void => {
     resultsOpenTimer = -1;
     resultsShown = false;
+    prevGear = 1;
+    prevBoost = false;
+    cleanLandingStreak = 0;
     simulation.restart();
     view.reset();
+    audio.resetRun();
   };
 
   const selectTrack = (trackId: TrackId): void => {
     resultsOpenTimer = -1;
     resultsShown = false;
+    prevGear = 1;
+    prevBoost = false;
+    cleanLandingStreak = 0;
     simulation.setTrack(trackId);
     view.setTrack(simulation.track);
+    audio.resetRun();
     overlay.syncContext(simulation.track.id, simulation.mode);
   };
 
   const nextTrack = (): void => {
     resultsOpenTimer = -1;
     resultsShown = false;
+    prevGear = 1;
+    prevBoost = false;
+    cleanLandingStreak = 0;
     simulation.nextTrack();
     view.setTrack(simulation.track);
+    audio.resetRun();
     overlay.syncContext(simulation.track.id, simulation.mode);
   };
 
   const toggleMode = (): void => {
     resultsOpenTimer = -1;
     resultsShown = false;
+    prevGear = 1;
+    prevBoost = false;
+    cleanLandingStreak = 0;
     simulation.switchMode();
     view.reset();
+    audio.resetRun();
     overlay.syncContext(simulation.track.id, simulation.mode);
   };
 
@@ -76,6 +103,8 @@ async function startGame(): Promise<void> {
     onClose: () => {
       inputController.suppressRidingButtonsUntilRelease();
     },
+    onToggleMute: () => audio.toggleMute(),
+    onUiCue: (cue) => audio.trigger(cue),
   });
   overlay.syncContext(simulation.track.id, simulation.mode);
 
@@ -166,6 +195,10 @@ async function startGame(): Promise<void> {
       selectTrack(TRACKS[2].id);
     } else if (event.code === 'KeyV') {
       view.toggleReducedMotion();
+    } else if (event.code === 'KeyU') {
+      overlay.setAudioMuted(audio.toggleMute());
+    } else if (event.code === 'KeyK') {
+      audio.toggleMusic();
     } else if (event.code === 'F1') {
       debugVisible = !debugVisible;
     }
@@ -221,9 +254,44 @@ async function startGame(): Promise<void> {
         || lastInput.boost
       ) unlockAudio();
       simulation.step(lastInput);
+
+      // Edge-triggered boost ignition sound
+      const boostNow = lastInput.boost && !simulation.crashed && simulation.runStatus === 'racing';
+      if (boostNow && !prevBoost) {
+        audio.trigger('boost', { pan: lastInput.lean * 0.2 });
+      }
+      prevBoost = boostNow;
+
+      const curGear = simulation.gearbox.gear;
+      const shiftDirection: 'up' | 'down' = curGear >= prevGear ? 'up' : 'down';
+      prevGear = curGear;
+
+      const stepVelocity = simulation.bike.frame.getLinearVelocity();
+      const impactIntensity = Math.max(0.55, Math.min(1.35, Math.hypot(stepVelocity.x, stepVelocity.y) / 14));
+
       for (const event of simulation.events) {
         frameEvents.push(event);
-        if (event !== 'cleanLanding' && event !== 'wheelie') {
+        if (event === 'cleanLanding') {
+          cleanLandingStreak += 1;
+          audio.trigger('cleanLanding', {
+            intensity: impactIntensity,
+            combo: cleanLandingStreak,
+            pan: lastInput.lean * 0.15,
+          });
+        } else if (event === 'landing') {
+          cleanLandingStreak = 0;
+          audio.trigger('landing', { intensity: impactIntensity, pan: lastInput.lean * 0.15 });
+          inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
+        } else if (event === 'crash') {
+          cleanLandingStreak = 0;
+          audio.trigger('crash', { intensity: Math.max(0.85, impactIntensity) });
+          inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
+        } else if (event === 'shift') {
+          audio.trigger('shift', { shiftDirection, pan: lastInput.lean * 0.1 });
+          inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
+        } else if (event === 'wheelie') {
+          audio.trigger('wheelie', { pan: lastInput.lean * 0.12 });
+        } else {
           audio.trigger(event);
           inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
         }
@@ -245,7 +313,32 @@ async function startGame(): Promise<void> {
       }
     }
 
-    audio.update(snapshot.rpm, lastInput.throttle, snapshot.stalled);
+    const groundY = courseHeightAt(snapshot.position.x, simulation.track.points);
+    const restingChassisHeight = BIKE.wheelRadius - BIKE.rearWheelOffset.y;
+    const airClearanceMeters = Math.max(0, snapshot.position.y - (groundY + restingChassisHeight));
+
+    audio.update(
+      {
+        rpm: snapshot.rpm,
+        throttle: lastInput.throttle,
+        brake: lastInput.brake,
+        clutch: snapshot.clutch,
+        gear: snapshot.gear,
+        speed: snapshot.speed,
+        lean: snapshot.lean,
+        rearWheelGrounded: snapshot.rearWheelGrounded,
+        frontWheelGrounded: snapshot.frontWheelGrounded,
+        airClearanceMeters,
+        wheelie: snapshot.wheelie,
+        crashed: snapshot.crashed,
+        stalled: snapshot.stalled,
+        boost: lastInput.boost,
+        runStatus: snapshot.runStatus,
+        modalOpen: modalPausesRide,
+        cleanLandingStreak,
+      },
+      frameDt,
+    );
     inputController.updateRumble(lastInput, snapshot.rpm, []);
     view.render(snapshot, debugVisible, frameDt, frameEvents);
     app.renderer.render(app.stage);

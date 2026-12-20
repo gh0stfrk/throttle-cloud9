@@ -1,20 +1,25 @@
-import { Container, Graphics, Text } from 'pixi.js';
-import { DISPLAY, ENGINE, GAME_NAME } from '../config';
-import { TRACKS, type TrackDefinition } from '../sim/course';
+import { Container, FillGradient, Graphics, Sprite, Text } from 'pixi.js';
+import type { GameAssets } from '../assets/registry';
+import { DISPLAY } from '../config';
+import type { TrackDefinition } from '../sim/course';
 import type { SimulationEvent, SimulationSnapshot } from '../sim/sim';
 import { easeOutBack, type FeedbackFrameState } from './feedback';
+import {
+  buildTachSegments,
+  computeHudLayout,
+  computeTachDisplayState,
+  type HudLayoutMetrics,
+  type TachSegmentGeometry,
+} from './hud-layout';
 
 const SPEED_LINE_COUNT = 14;
-const KEYBOARD_CONTROLS_HINT =
-  'W/↑ THROTTLE   S/↓ BRAKE   A/D LEAN   Q/E SHIFT   SPACE CLUTCH   F/B BOOST   R RESTART   M MODE   T TRACKS   L BOARD';
-const GAMEPAD_CONTROLS_HINT =
-  'RT THROTTLE   LT BRAKE   L-STICK LEAN   LB/RB SHIFT   A CLUTCH   B BOOST   X RESTART   Y MODE   START TRACKS   VIEW BOARD';
+const DEG_TO_RAD = Math.PI / 180;
 
-interface StickerPopup {
+interface CalloutBanner {
   container: Container;
   age: number;
   lifetime: number;
-  targetRotation: number;
+  startY: number;
 }
 
 interface SpeedLineNode {
@@ -26,190 +31,261 @@ interface SpeedLineNode {
 
 export class HudLayer extends Container {
   private track: TrackDefinition;
+  private layoutMetrics: HudLayoutMetrics = computeHudLayout(1280, 720);
+  private tachSegments: TachSegmentGeometry[] = [];
+
   private readonly speedLinesContainer = new Container();
   private readonly speedLines: SpeedLineNode[] = [];
   private readonly flashOverlay = new Graphics();
 
-  private readonly topLeftPanel = new Graphics();
-  private readonly titleText: Text;
-  private readonly modeBadge = new Graphics();
-  private readonly modeText: Text;
+  // Top-left: frameless score + mode/track micro-kicker
+  private readonly scoreAccent = new Graphics();
+  private readonly modeTrackText: Text;
+  private readonly scoreValueText: Text;
+  private readonly scoreUnitText: Text;
 
-  private readonly progressPanel = new Graphics();
-  private readonly progressDot = new Graphics();
-  private readonly trackLabelText: Text;
-  private readonly scoreText: Text;
-  private readonly timerText: Text;
+  // Top-center: bold sporty THROTTLE vector emblem + razor-thin course progress hairline
+  private readonly brandLogoSprite: Sprite;
+  private readonly progressTrack = new Graphics();
+  private readonly progressFill = new Graphics();
+  private readonly progressMarker = new Graphics();
 
-  private readonly telemetryPanel = new Graphics();
+  // Top-right: frameless broadcast timer
+  private readonly timerKickerText: Text;
+  private readonly timerValueText: Text;
+  private readonly timerUnderline = new Graphics();
+
+  // Bottom-right: MotoGP Telemetry Arc cluster
+  private readonly tachContainer = new Container();
+  private readonly tachBackdrop = new Graphics();
+  private readonly tachBg = new Graphics();
+  private readonly tachFill = new Graphics();
+  private readonly shiftLightsBg = new Graphics();
+  private readonly shiftLightsFill = new Graphics();
   private readonly speedValueText: Text;
   private readonly speedUnitText: Text;
+  private readonly statusPillContainer = new Container();
+  private readonly statusPillBg = new Graphics();
+  private readonly statusPillText: Text;
+
+  // Skewed gear badge nested at the arc mouth
+  private readonly gearContainer = new Container();
+  private readonly gearBg = new Graphics();
   private readonly gearValueText: Text;
-  private readonly rpmBarBg = new Graphics();
-  private readonly rpmBarFill = new Graphics();
-  private readonly rpmLabelText: Text;
 
-  private readonly controlsBar = new Graphics();
-  private readonly controlsText: Text;
-
+  // Optional F1 debug telemetry
   private readonly debugPanel = new Graphics();
   private readonly debugText: Text;
 
+  // Skewed motorsport event callouts
   private readonly popupsContainer = new Container();
-  private readonly popups: StickerPopup[] = [];
+  private readonly popups: CalloutBanner[] = [];
 
   private lastWidth = 0;
   private lastHeight = 0;
   private lastGear = 1;
+  private lastMode: 'rookie' | 'pro' | null = null;
+  private lastScore = -1;
+  private scorePopElapsed = 0;
   private gearPopElapsed = 0;
+  private lastLitSegments = -1;
+  private lastLitShiftLights = -1;
+  private lastLimiterState = false;
+  private lastGearRedline = false;
+  private lastStalledState = false;
+  private lastWheelieState = false;
+  private lastTimerUrgent = false;
+  private lastCheckpointsPassed = -1;
   private elapsedSeconds = 0;
-  private gamepadConnected = false;
 
-  constructor(track: TrackDefinition = TRACKS[0]) {
+  constructor(track: TrackDefinition, assets: GameAssets) {
     super();
     this.track = track;
 
-    this.titleText = new Text({
-      text: GAME_NAME.toUpperCase(),
-      style: {
-        fill: DISPLAY.palette.white,
-        fontFamily: 'Impact, "Arial Black", sans-serif',
-        fontSize: 34,
-        letterSpacing: 3,
-      },
-    });
+    const displayFont = DISPLAY.fonts.display;
+    const monoFont = DISPLAY.fonts.mono;
 
-    this.modeText = new Text({
-      text: 'ROOKIE',
-      style: {
-        fill: DISPLAY.palette.nightNavy,
-        fontFamily: '"Courier New", monospace',
-        fontSize: 15,
-        fontWeight: 'bold',
-        letterSpacing: 2,
-      },
-    });
+    this.brandLogoSprite = assets.createScreenSprite('brandLogo');
 
-    this.trackLabelText = new Text({
-      text: `${track.name} · ${track.difficulty}`,
+    this.modeTrackText = new Text({
+      text: `ROOKIE · ${track.name}`,
       style: {
         fill: DISPLAY.palette.mutedText,
-        fontFamily: '"Courier New", monospace',
+        fontFamily: displayFont,
         fontSize: 12,
-        fontWeight: 'bold',
-        letterSpacing: 1.5,
+        fontWeight: '600',
+        letterSpacing: 2.2,
+        padding: 4,
       },
     });
-    this.trackLabelText.anchor.set(0.5, 0);
 
-    this.scoreText = new Text({
-      text: '0 PTS',
+    this.scoreValueText = new Text({
+      text: '0',
+      style: {
+        fill: DISPLAY.palette.white,
+        fontFamily: displayFont,
+        fontSize: 38,
+        fontWeight: '700',
+        fontStyle: 'italic',
+        letterSpacing: 1,
+        padding: 10,
+        dropShadow: {
+          color: DISPLAY.palette.nightNavy,
+          alpha: 0.9,
+          blur: 6,
+          distance: 2,
+          angle: Math.PI * 0.5,
+        },
+      },
+    });
+
+    this.scoreUnitText = new Text({
+      text: 'PTS',
       style: {
         fill: DISPLAY.palette.amber,
-        fontFamily: 'Impact, "Arial Black", sans-serif',
-        fontSize: 28,
-        letterSpacing: 1.5,
+        fontFamily: displayFont,
+        fontSize: 13,
+        fontWeight: '700',
+        letterSpacing: 2,
+        padding: 4,
       },
     });
-    this.scoreText.anchor.set(0, 0);
 
-    this.timerText = new Text({
+    this.timerKickerText = new Text({
+      text: `TIME · PAR ${track.parTimeSeconds}S`,
+      style: {
+        fill: DISPLAY.palette.mutedText,
+        fontFamily: displayFont,
+        fontSize: 11,
+        fontWeight: '600',
+        letterSpacing: 2,
+        padding: 4,
+      },
+    });
+    this.timerKickerText.anchor.set(1, 0);
+
+    this.timerValueText = new Text({
       text: '00.00s',
       style: {
         fill: DISPLAY.palette.white,
-        fontFamily: '"Courier New", monospace',
-        fontSize: 24,
-        fontWeight: 'bold',
+        fontFamily: monoFont,
+        fontSize: 34,
+        fontWeight: '700',
+        padding: 8,
+        dropShadow: {
+          color: DISPLAY.palette.nightNavy,
+          alpha: 0.9,
+          blur: 6,
+          distance: 2,
+          angle: Math.PI * 0.5,
+        },
       },
     });
-    this.timerText.anchor.set(1, 0);
+    this.timerValueText.anchor.set(1, 0);
 
     this.speedValueText = new Text({
       text: '0',
       style: {
         fill: DISPLAY.palette.white,
-        fontFamily: '"Courier New", monospace',
-        fontSize: 52,
-        fontWeight: 'bold',
+        fontFamily: displayFont,
+        fontSize: 64,
+        fontWeight: '700',
+        fontStyle: 'italic',
+        letterSpacing: -1,
+        padding: 14,
+        dropShadow: {
+          color: DISPLAY.palette.nightNavy,
+          alpha: 0.92,
+          blur: 8,
+          distance: 3,
+          angle: Math.PI * 0.5,
+        },
       },
     });
-    this.speedValueText.anchor.set(1, 0);
+    this.speedValueText.anchor.set(0.5, 0.5);
 
     this.speedUnitText = new Text({
       text: 'KM/H',
       style: {
         fill: DISPLAY.palette.blue,
-        fontFamily: '"Courier New", monospace',
-        fontSize: 16,
-        fontWeight: 'bold',
-        letterSpacing: 2,
+        fontFamily: displayFont,
+        fontSize: 12,
+        fontWeight: '700',
+        letterSpacing: 3.5,
+        padding: 4,
       },
     });
+    this.speedUnitText.anchor.set(0.5, 0);
+
+    this.statusPillText = new Text({
+      text: '',
+      style: {
+        fill: DISPLAY.palette.nightNavy,
+        fontFamily: displayFont,
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 1.8,
+        padding: 4,
+      },
+    });
+    this.statusPillText.anchor.set(0.5, 0.5);
+    this.statusPillContainer.addChild(this.statusPillBg, this.statusPillText);
+    this.statusPillContainer.visible = false;
 
     this.gearValueText = new Text({
-      text: 'G1',
+      text: '1',
       style: {
-        fill: DISPLAY.palette.amber,
-        fontFamily: 'Impact, "Arial Black", sans-serif',
-        fontSize: 42,
-        letterSpacing: 1,
+        fill: DISPLAY.palette.nightNavy,
+        fontFamily: displayFont,
+        fontSize: 34,
+        fontWeight: '700',
+        fontStyle: 'italic',
+        padding: 10,
       },
     });
-    this.gearValueText.anchor.set(0.5, 0);
+    this.gearValueText.anchor.set(0.5, 0.5);
+    this.gearContainer.addChild(this.gearBg, this.gearValueText);
 
-    this.rpmLabelText = new Text({
-      text: '1300 RPM',
-      style: {
-        fill: DISPLAY.palette.mutedText,
-        fontFamily: '"Courier New", monospace',
-        fontSize: 14,
-        fontWeight: 'bold',
-      },
-    });
-
-    this.controlsText = new Text({
-      text: KEYBOARD_CONTROLS_HINT,
-      style: {
-        fill: DISPLAY.palette.white,
-        fontFamily: '"Courier New", monospace',
-        fontSize: 13,
-        letterSpacing: 1,
-      },
-    });
+    this.tachContainer.addChild(
+      this.tachBackdrop,
+      this.tachBg,
+      this.tachFill,
+      this.shiftLightsBg,
+      this.shiftLightsFill,
+      this.speedValueText,
+      this.speedUnitText,
+      this.statusPillContainer,
+    );
 
     this.debugText = new Text({
       text: '',
       style: {
         fill: DISPLAY.palette.white,
-        fontFamily: '"Courier New", monospace',
-        fontSize: 14,
+        fontFamily: monoFont,
+        fontSize: 12,
+        fontWeight: '600',
       },
     });
 
     this.initSpeedLines();
-    this.progressDot.circle(0, 0, 5).fill(DISPLAY.palette.amber).stroke({ color: DISPLAY.palette.white, width: 2 });
+    this.drawProgressMarker();
 
     this.addChild(
       this.speedLinesContainer,
       this.flashOverlay,
-      this.topLeftPanel,
-      this.titleText,
-      this.modeBadge,
-      this.modeText,
-      this.progressPanel,
-      this.progressDot,
-      this.trackLabelText,
-      this.scoreText,
-      this.timerText,
-      this.telemetryPanel,
-      this.rpmBarBg,
-      this.rpmBarFill,
-      this.speedValueText,
-      this.speedUnitText,
-      this.gearValueText,
-      this.rpmLabelText,
-      this.controlsBar,
-      this.controlsText,
+      this.scoreAccent,
+      this.modeTrackText,
+      this.scoreValueText,
+      this.scoreUnitText,
+      this.brandLogoSprite,
+      this.progressTrack,
+      this.progressFill,
+      this.progressMarker,
+      this.timerKickerText,
+      this.timerValueText,
+      this.timerUnderline,
+      this.tachContainer,
+      this.gearContainer,
       this.debugPanel,
       this.debugText,
       this.popupsContainer,
@@ -221,32 +297,32 @@ export class HudLayer extends Container {
 
   setTrack(track: TrackDefinition): void {
     this.track = track;
-    this.trackLabelText.text = `${track.name} · ${track.difficulty}`;
+    this.lastMode = null;
+    this.lastCheckpointsPassed = -1;
+    this.timerKickerText.text = `TIME · PAR ${track.parTimeSeconds}S`;
     if (this.lastWidth > 0 && this.lastHeight > 0) {
       this.layout(this.lastWidth, this.lastHeight);
     }
   }
 
-  setGamepadConnected(connected: boolean): void {
-    if (this.gamepadConnected === connected) return;
-    this.gamepadConnected = connected;
-    this.controlsText.text = connected ? GAMEPAD_CONTROLS_HINT : KEYBOARD_CONTROLS_HINT;
+  setGamepadConnected(_connected: boolean): void {
+    // Controls prompt lives in the minimal bottom-left quickbar (OverlayUI)
   }
 
   triggerEvents(events: readonly SimulationEvent[], width: number, height: number): void {
     for (const event of events) {
       if (event === 'cleanLanding') {
-        this.spawnSticker('+250 CLEAN LANDING!', DISPLAY.palette.amber, width * 0.5, height * 0.24, -0.07);
+        this.spawnCallout('CLEAN LANDING', '+250', DISPLAY.palette.amber, width * 0.5, height * 0.22);
       } else if (event === 'wheelie') {
-        this.spawnSticker('+150 WHEELIE!', DISPLAY.palette.blue, width * 0.5, height * 0.24, 0.06);
+        this.spawnCallout('WHEELIE', '+150', DISPLAY.palette.blue, width * 0.5, height * 0.22);
       } else if (event === 'checkpoint') {
-        this.spawnSticker('+100 CHECKPOINT!', DISPLAY.palette.blue, width * 0.5, height * 0.22, -0.03);
+        this.spawnCallout('CHECKPOINT', '+100', DISPLAY.palette.blue, width * 0.5, height * 0.20);
       } else if (event === 'finish') {
-        this.spawnSticker('FINISH!', DISPLAY.palette.amber, width * 0.5, height * 0.26, -0.04);
+        this.spawnCallout('FINISH', 'LOCKED', DISPLAY.palette.amber, width * 0.5, height * 0.24);
       } else if (event === 'timeout') {
-        this.spawnSticker('TIME UP!', DISPLAY.palette.pink, width * 0.5, height * 0.26, 0.04);
+        this.spawnCallout('TIME UP', 'DNF', DISPLAY.palette.pink, width * 0.5, height * 0.24);
       } else if (event === 'crash') {
-        this.spawnSticker('CRASH!  RESPAWNING...', DISPLAY.palette.amber, width * 0.5, height * 0.26, -0.04);
+        this.spawnCallout('CRASH', 'RESPAWN', DISPLAY.palette.pink, width * 0.5, height * 0.24);
       }
     }
   }
@@ -268,95 +344,149 @@ export class HudLayer extends Container {
       this.layout(width, height);
     }
 
+    const m = this.layoutMetrics;
+
     // Impact flash overlay (WCAG-limited by FeedbackController)
     this.flashOverlay.clear();
     if (feel && feel.flashAlpha > 0.004) {
       this.flashOverlay.rect(0, 0, width, height).fill({ color: feel.flashColor, alpha: feel.flashAlpha });
     }
 
-    // Screen-edge high-speed streaks (hidden when reduced motion is enabled)
+    // Screen-edge high-speed streaks
     this.updateSpeedLines(snapshot.speed, width, height, dtSeconds, reduceCameraMotion);
 
-    // Course progress indicator dot + live score & timer
-    const span = Math.max(1, this.track.finishX - this.track.startX);
-    const progress = Math.max(0, Math.min(1, (snapshot.position.x - this.track.startX) / span));
-    const barW = Math.min(360, Math.max(220, width - 580));
-    const barX = width * 0.5 - barW * 0.5;
-    this.progressDot.position.set(barX + 14 + progress * (barW - 28), 86);
-    const dotPulse = 1 + 0.14 * Math.sin(this.elapsedSeconds * 7);
-    this.progressDot.scale.set(dotPulse, dotPulse);
-
-    this.scoreText.text = `${snapshot.score.toLocaleString()} PTS`;
-    const displayTime = snapshot.runStatus === 'finished' ? snapshot.finishTimeSeconds : snapshot.runTimeSeconds;
-    this.timerText.text = `${displayTime.toFixed(2)}s`;
-    const timeRemaining = this.track.maxRunSeconds - displayTime;
-    this.timerText.style.fill = timeRemaining <= 10 && snapshot.runStatus === 'racing'
-      ? DISPLAY.palette.pink
-      : DISPLAY.palette.white;
-
-    // Mode pill
-    const isPro = snapshot.mode === 'pro';
-    this.modeText.text = isPro ? 'PRO · MANUAL' : 'ROOKIE · AUTO';
-    this.modeBadge.clear();
-    this.modeBadge
-      .roundRect(28, 66, isPro ? 148 : 158, 26, 6)
-      .fill(isPro ? DISPLAY.palette.amber : DISPLAY.palette.blue);
-
-    // Speed, animated gear pop & redline-pulsing RPM bar
-    const kmh = Math.round(snapshot.speed * 3.6);
-    this.speedValueText.text = `${kmh}`;
-    if (snapshot.gear !== this.lastGear) {
-      this.lastGear = snapshot.gear;
-      this.gearPopElapsed = 0.0001;
+    // Top-left: Mode accent + score
+    if (this.lastMode !== snapshot.mode) {
+      this.lastMode = snapshot.mode;
+      const modeLabel = snapshot.mode === 'pro' ? 'PRO' : 'ROOKIE';
+      this.modeTrackText.text = `${modeLabel} · ${this.track.name}`;
+      this.drawScoreAccent(snapshot.mode === 'pro' ? DISPLAY.palette.amber : DISPLAY.palette.blue);
     }
-    this.gearValueText.text = `G${snapshot.gear}`;
-    if (this.gearPopElapsed > 0) {
-      this.gearPopElapsed += dtSeconds;
-      const popDuration = 0.22;
-      if (this.gearPopElapsed >= popDuration) {
-        this.gearPopElapsed = 0;
-        this.gearValueText.scale.set(1, 1);
+
+    if (snapshot.score !== this.lastScore) {
+      if (this.lastScore >= 0 && snapshot.score > this.lastScore) {
+        this.scorePopElapsed = 0.0001;
+      }
+      this.lastScore = snapshot.score;
+      this.scoreValueText.text = snapshot.score.toLocaleString();
+      this.scoreUnitText.position.set(
+        this.scoreValueText.x + this.scoreValueText.width + 6 * m.scale,
+        this.scoreValueText.y + Math.round(21 * m.scale),
+      );
+    }
+    if (this.scorePopElapsed > 0) {
+      this.scorePopElapsed += dtSeconds;
+      const dur = 0.18;
+      if (this.scorePopElapsed >= dur) {
+        this.scorePopElapsed = 0;
+        this.scoreValueText.scale.set(1, 1);
       } else {
-        const eased = easeOutBack(this.gearPopElapsed / popDuration);
-        const s = 1.42 + (1 - 1.42) * eased;
-        this.gearValueText.scale.set(s, s);
+        const s = 1.14 + (1 - 1.14) * easeOutBack(this.scorePopElapsed / dur);
+        this.scoreValueText.scale.set(s, s);
       }
     }
 
-    this.rpmLabelText.text = snapshot.stalled ? 'STALLED · HOLD CLUTCH' : `${Math.round(snapshot.rpm)} RPM`;
-    this.rpmLabelText.style.fill = snapshot.stalled ? DISPLAY.palette.amber : DISPLAY.palette.mutedText;
+    // Top-center: Razor-thin progress hairline + checkpoints
+    const span = Math.max(1, this.track.finishX - this.track.startX);
+    const progress = Math.max(0, Math.min(1, (snapshot.position.x - this.track.startX) / span));
+    const lineY = m.progressBar.y + m.progressBar.height * 0.5;
+    const fillW = m.progressBar.width * progress;
 
-    const rpmRatio = Math.max(0, Math.min(1, snapshot.rpm / ENGINE.limiterCutRpm));
-    const rpmBarW = 248;
-    const rpmBarX = width - 284;
-    const rpmBarY = 92;
-    const nearRedline = snapshot.rpm >= ENGINE.redlineRpm - 800;
-    const barColor = nearRedline ? DISPLAY.palette.amber : DISPLAY.palette.blue;
+    this.progressFill.clear();
+    if (fillW > 1) {
+      this.progressFill
+        .rect(m.progressBar.x, lineY - 1.5, fillW, 3)
+        .fill({ color: DISPLAY.palette.blue, alpha: 0.92 });
+    }
+    this.progressMarker.position.set(m.progressBar.x + fillW, lineY);
 
-    this.rpmBarFill.clear();
-    if (rpmRatio > 0.01) {
-      const pulseAlpha = nearRedline ? 0.78 + 0.22 * Math.sin(this.elapsedSeconds * 24) : 1;
-      this.rpmBarFill
-        .roundRect(rpmBarX, rpmBarY, rpmBarW * rpmRatio, 12, 4)
-        .fill({ color: barColor, alpha: pulseAlpha });
+    if (snapshot.checkpointsPassed !== this.lastCheckpointsPassed) {
+      this.lastCheckpointsPassed = snapshot.checkpointsPassed;
+      this.drawProgressTrack(snapshot.checkpointsPassed);
     }
 
-    // Debug panel
+    // Top-right: Broadcast precision timer
+    const displayTime = snapshot.runStatus === 'finished' ? snapshot.finishTimeSeconds : snapshot.runTimeSeconds;
+    this.timerValueText.text = `${displayTime.toFixed(2)}s`;
+    const timeRemaining = this.track.maxRunSeconds - displayTime;
+    const isUrgent = timeRemaining <= 10 && snapshot.runStatus === 'racing';
+    if (isUrgent !== this.lastTimerUrgent) {
+      this.lastTimerUrgent = isUrgent;
+      this.timerValueText.style.fill = isUrgent ? DISPLAY.palette.pink : DISPLAY.palette.white;
+      this.drawTimerUnderline(isUrgent ? DISPLAY.palette.pink : DISPLAY.palette.blue);
+    }
+
+    // Bottom-right: MotoGP Telemetry Arc + Shift Lights + Speed + Gear
+    const kmh = Math.round(snapshot.speed * 3.6);
+    this.speedValueText.text = `${kmh}`;
+
+    const tachState = computeTachDisplayState(snapshot.rpm);
+    const pulseActive = tachState.atLimiter && !reduceCameraMotion;
+    // WCAG 2.3.1 safe strobe frequency: 2.5 Hz (<= 3 flashes/sec)
+    const limiterPulse = pulseActive ? 0.58 + 0.42 * Math.sin(this.elapsedSeconds * Math.PI * 5) : 1;
+
+    if (
+      tachState.litSegments !== this.lastLitSegments ||
+      tachState.atLimiter !== this.lastLimiterState ||
+      pulseActive
+    ) {
+      this.lastLitSegments = tachState.litSegments;
+      this.lastLimiterState = tachState.atLimiter;
+      this.drawTachFill(tachState.litSegments, limiterPulse);
+    }
+
+    if (tachState.litShiftLights !== this.lastLitShiftLights || pulseActive) {
+      this.lastLitShiftLights = tachState.litShiftLights;
+      this.drawShiftLightsFill(tachState.litShiftLights, tachState.atLimiter, limiterPulse);
+    }
+
+    // Gear badge + shift pop animation
+    const gearChanged = snapshot.gear !== this.lastGear;
+    if (gearChanged) {
+      this.lastGear = snapshot.gear;
+      this.gearPopElapsed = 0.0001;
+    }
+    this.gearValueText.text = snapshot.stalled ? 'N' : `${snapshot.gear}`;
+    const gearRedline = tachState.nearRedline && !snapshot.stalled;
+    if (gearRedline !== this.lastGearRedline || snapshot.stalled !== this.lastStalledState) {
+      this.lastGearRedline = gearRedline;
+      this.drawGearBadge(gearRedline, snapshot.stalled);
+    }
+
+    if (this.gearPopElapsed > 0) {
+      this.gearPopElapsed += dtSeconds;
+      const popDuration = 0.2;
+      if (this.gearPopElapsed >= popDuration) {
+        this.gearPopElapsed = 0;
+        this.gearContainer.scale.set(1, 1);
+      } else {
+        const s = 1.28 + (1 - 1.28) * easeOutBack(this.gearPopElapsed / popDuration);
+        this.gearContainer.scale.set(s, s);
+      }
+    }
+
+    // Contextual status pill (hidden unless stalled or holding a wheelie)
+    if (snapshot.stalled !== this.lastStalledState || snapshot.wheelie !== this.lastWheelieState) {
+      this.lastStalledState = snapshot.stalled;
+      this.lastWheelieState = snapshot.wheelie;
+      this.updateStatusPill(snapshot.stalled, snapshot.wheelie);
+    }
+
+    // Optional F1 Debug panel
     this.debugPanel.visible = debugVisible;
     this.debugText.visible = debugVisible;
     if (debugVisible) {
       this.debugText.text = [
         'DEBUG [F1]',
-        `Speed   ${(snapshot.speed * 3.6).toFixed(1)} km/h`,
-        `RPM     ${snapshot.rpm.toFixed(0)}`,
-        `Gear    ${snapshot.gear}`,
-        `Clutch  ${(snapshot.clutch * 100).toFixed(0)}%`,
-        `Lean    ${snapshot.lean.toFixed(2)} rad`,
-        `Ground  R:${snapshot.rearWheelGrounded ? 'yes' : 'no'}  F:${snapshot.frontWheelGrounded ? 'yes' : 'no'}`,
+        `SPD  ${(snapshot.speed * 3.6).toFixed(1)} km/h`,
+        `RPM  ${snapshot.rpm.toFixed(0)}`,
+        `GEAR G${snapshot.gear}  CLT ${(snapshot.clutch * 100).toFixed(0)}%`,
+        `LEAN ${snapshot.lean.toFixed(2)} rad`,
+        `GND  R:${snapshot.rearWheelGrounded ? '1' : '0'} F:${snapshot.frontWheelGrounded ? '1' : '0'}`,
       ].join('\n');
     }
 
-    // Animate tilted sticker pop-ups
+    // Animate motorsport callout banners
     for (let i = this.popups.length - 1; i >= 0; i -= 1) {
       const p = this.popups[i];
       p.age += dtSeconds;
@@ -367,84 +497,302 @@ export class HudLayer extends Container {
         this.popups.splice(i, 1);
         continue;
       }
-      // Snappy overshoot pop-in, then gentle rise & fade-out
-      const popScale = t < 0.16 ? easeOutBack(t / 0.16) : 1;
-      p.container.scale.set(popScale);
-      p.container.rotation = p.targetRotation;
-      p.container.y -= dtSeconds * 22;
-      p.container.alpha = t > 0.7 ? (1 - t) / 0.3 : 1;
+      const enterT = Math.min(1, t / 0.14);
+      const scale = t < 0.14 ? 0.82 + 0.18 * easeOutBack(enterT) : 1;
+      p.container.scale.set(scale);
+      p.container.y = p.startY - t * 28;
+      p.container.alpha = t > 0.72 ? (1 - t) / 0.28 : 1;
     }
   }
 
   private layout(width: number, height: number): void {
-    // Top-left title panel
-    this.topLeftPanel.clear();
-    this.topLeftPanel
-      .roundRect(18, 16, 200, 86, 10)
-      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.72 })
-      .stroke({ color: DISPLAY.palette.blue, width: 2, alpha: 0.65 });
-    this.titleText.position.set(28, 22);
-    this.modeText.position.set(38, 70);
+    const m = computeHudLayout(width, height);
+    this.layoutMetrics = m;
+    const s = m.scale;
 
-    // Top-center score, timer & course progress profile
-    const progW = Math.min(360, Math.max(220, width - 580));
-    const progX = width * 0.5 - progW * 0.5;
-    this.progressPanel.clear();
-    this.progressPanel
-      .roundRect(progX, 16, progW, 86, 10)
-      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.76 })
-      .stroke({ color: DISPLAY.palette.blue, width: 1.8, alpha: 0.65 });
+    // Top-left score + mode block (frameless)
+    this.modeTrackText.style.fontSize = Math.max(11, Math.round(12 * s));
+    this.scoreValueText.style.fontSize = Math.max(28, Math.round(38 * s));
+    this.scoreUnitText.style.fontSize = Math.max(11, Math.round(13 * s));
 
-    this.scoreText.position.set(progX + 14, 22);
-    this.timerText.position.set(progX + progW - 14, 25);
-    this.trackLabelText.position.set(width * 0.5, 55);
+    const textLeft = m.scoreBlock.x + Math.round(14 * s);
+    this.modeTrackText.position.set(textLeft, m.scoreBlock.y);
+    this.scoreValueText.position.set(textLeft - 2, m.scoreBlock.y + Math.round(14 * s));
+    this.scoreUnitText.position.set(
+      this.scoreValueText.x + this.scoreValueText.width + 6 * s,
+      this.scoreValueText.y + Math.round(21 * s),
+    );
+    this.drawScoreAccent(this.lastMode === 'pro' ? DISPLAY.palette.amber : DISPLAY.palette.blue);
 
-    const innerW = progW - 28;
-    const baseLineY = 89;
-    const span = Math.max(1, this.track.finishX - this.track.startX);
-    this.progressPanel.moveTo(progX + 14, baseLineY);
-    for (const pt of this.track.points) {
-      if (pt.x < this.track.startX || pt.x > this.track.finishX) continue;
-      const t = (pt.x - this.track.startX) / span;
-      const px = progX + 14 + t * innerW;
-      const py = baseLineY - Math.min(18, pt.y * 1.15);
-      this.progressPanel.lineTo(px, py);
+    // Top-center bold sporty THROTTLE emblem + razor-thin progress bar
+    const brandCenterX = m.progressBar.x + m.progressBar.width * 0.5;
+    const logoWidth = Math.min(Math.round(350 * s), Math.round(m.progressBar.width * 1.05));
+    const logoHeight = Math.round(logoWidth * (128 / 640));
+    this.brandLogoSprite.width = logoWidth;
+    this.brandLogoSprite.height = logoHeight;
+    this.brandLogoSprite.position.set(brandCenterX, m.safeTop - Math.round(8 * s));
+    this.drawProgressTrack(Math.max(0, this.lastCheckpointsPassed));
+
+    // Top-right broadcast timer (frameless)
+    this.timerKickerText.style.fontSize = Math.max(10, Math.round(11 * s));
+    this.timerValueText.style.fontSize = Math.max(26, Math.round(34 * s));
+    this.timerKickerText.position.set(m.safeRight, m.timerBlock.y);
+    this.timerValueText.position.set(m.safeRight, m.timerBlock.y + Math.round(15 * s));
+    this.drawTimerUnderline(this.lastTimerUrgent ? DISPLAY.palette.pink : DISPLAY.palette.blue);
+
+    // Bottom-right MotoGP Telemetry Arc cluster
+    this.tachContainer.position.set(m.tachCenterX, m.tachCenterY);
+    this.tachSegments = buildTachSegments(m.tachOuterRadius, m.tachInnerRadius);
+
+    // Soft radial atmospheric vignette behind the arc (no hard box border)
+    const vignetteRadius = m.tachOuterRadius * 1.24;
+    const radialBg = new FillGradient({
+      type: 'radial',
+      center: { x: 0, y: 0 },
+      innerRadius: m.tachInnerRadius * 0.25,
+      outerCenter: { x: 0, y: 0 },
+      outerRadius: vignetteRadius,
+      textureSpace: 'global',
+      colorStops: [
+        { offset: 0, color: 'rgba(6, 16, 31, 0.78)' },
+        { offset: 0.7, color: 'rgba(6, 16, 31, 0.56)' },
+        { offset: 1, color: 'rgba(6, 16, 31, 0.0)' },
+      ],
+    });
+    this.tachBackdrop.clear();
+    this.tachBackdrop.circle(0, 0, vignetteRadius).fill(radialBg);
+
+    // Static unlit tachometer arc + crisp inner hairline
+    this.tachBg.clear();
+    for (const seg of this.tachSegments) {
+      const baseColor = seg.zone === 'redline'
+        ? DISPLAY.palette.pink
+        : seg.zone === 'powerband'
+          ? DISPLAY.palette.amber
+          : DISPLAY.palette.mutedText;
+      this.tachBg.poly(seg.polygon as number[]).fill({ color: baseColor, alpha: 0.16 });
     }
-    this.progressPanel.stroke({ color: DISPLAY.palette.blue, width: 2, alpha: 0.85 });
+    const startRad = DISPLAY.hud.tachStartDeg * DEG_TO_RAD;
+    const endRad = DISPLAY.hud.tachEndDeg * DEG_TO_RAD;
+    this.tachBg
+      .arc(0, 0, m.tachInnerRadius - 6 * s, startRad, endRad)
+      .stroke({ color: DISPLAY.palette.blue, width: 1.5, alpha: 0.32 });
 
-    // Top-right telemetry cluster
-    const panelW = 286;
-    const panelX = width - panelW - 18;
-    this.telemetryPanel.clear();
-    this.telemetryPanel
-      .roundRect(panelX, 16, panelW, 118, 10)
-      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.78 })
-      .stroke({ color: DISPLAY.palette.blue, width: 2, alpha: 0.75 });
+    // Shift-light housing above top crown of the arc
+    this.drawShiftLightsBg();
 
-    this.gearValueText.position.set(panelX + 46, 28);
-    this.speedValueText.position.set(width - 96, 22);
-    this.speedUnitText.position.set(width - 88, 52);
+    // Speed readout centered cleanly in arc cavity
+    this.speedValueText.style.fontSize = Math.max(44, Math.round(64 * s));
+    this.speedUnitText.style.fontSize = Math.max(10, Math.round(12 * s));
+    this.speedValueText.position.set(-4 * s, -4 * s);
+    this.speedUnitText.position.set(-4 * s, Math.round(30 * s));
 
-    this.rpmBarBg.clear();
-    this.rpmBarBg.roundRect(width - 284, 92, 248, 12, 4).fill(DISPLAY.palette.midNavy);
-    // Redline marker tick
-    const redlineX = width - 284 + 248 * (ENGINE.redlineRpm / ENGINE.limiterCutRpm);
-    this.rpmBarBg.rect(redlineX, 89, 3, 18).fill(DISPLAY.palette.amber);
-    this.rpmLabelText.position.set(width - 284, 109);
+    // Contextual status pill below KM/H
+    this.statusPillText.style.fontSize = Math.max(10, Math.round(11 * s));
+    this.statusPillContainer.position.set(-4 * s, Math.round(56 * s));
 
-    // Bottom controls bar
-    this.controlsBar.clear();
-    this.controlsBar.rect(0, height - 40, width, 40).fill({ color: DISPLAY.palette.nightNavy, alpha: 0.76 });
-    this.controlsBar.rect(0, height - 40, width, 2).fill({ color: DISPLAY.palette.blue, alpha: 0.45 });
-    this.controlsText.position.set(24, height - 27);
+    // Skewed gear badge in the lower-right open mouth of the arc
+    this.gearContainer.position.set(m.gearCenterX, m.gearCenterY);
+    this.gearValueText.style.fontSize = Math.max(24, Math.round(34 * s));
+    this.drawGearBadge(this.lastGearRedline, this.lastStalledState);
 
-    // Debug panel below telemetry
+    // Force live arc redraw after resize
+    this.lastLitSegments = -1;
+    this.lastLitShiftLights = -1;
+
+    // Debug panel above tachometer
     this.debugPanel.clear();
     this.debugPanel
-      .roundRect(width - 252, 146, 234, 148, 8)
-      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.85 })
-      .stroke({ color: DISPLAY.palette.mutedText, width: 1.5, alpha: 0.6 });
-    this.debugText.position.set(width - 238, 156);
+      .rect(m.debugBlock.x, m.debugBlock.y, m.debugBlock.width, m.debugBlock.height)
+      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.86 })
+      .stroke({ color: DISPLAY.palette.blue, width: 1.2, alpha: 0.55 });
+    this.debugText.position.set(m.debugBlock.x + 12, m.debugBlock.y + 10);
+  }
+
+  private drawScoreAccent(color: number): void {
+    const m = this.layoutMetrics;
+    const s = m.scale;
+    const x = m.scoreBlock.x;
+    const y = m.scoreBlock.y + 2;
+    const h = Math.round(50 * s);
+    const skew = Math.round(6 * s);
+    const w = Math.max(3, Math.round(4 * s));
+
+    this.scoreAccent.clear();
+    this.scoreAccent
+      .poly([x + skew, y, x + skew + w, y, x + w, y + h, x, y + h])
+      .fill({ color, alpha: 0.95 });
+  }
+
+  private drawTimerUnderline(color: number): void {
+    const m = this.layoutMetrics;
+    const s = m.scale;
+    const lineW = Math.round(118 * s);
+    const y = m.timerBlock.y + Math.round(54 * s);
+    this.timerUnderline.clear();
+    this.timerUnderline
+      .rect(m.safeRight - lineW, y, lineW, 2)
+      .fill({ color, alpha: 0.85 });
+  }
+
+  private drawProgressTrack(checkpointsPassed: number): void {
+    const m = this.layoutMetrics;
+    const { x, y, width, height } = m.progressBar;
+    const lineY = y + height * 0.5;
+    const span = Math.max(1, this.track.finishX - this.track.startX);
+
+    this.progressTrack.clear();
+    // Base hairline
+    this.progressTrack.rect(x, lineY - 1, width, 2).fill({ color: DISPLAY.palette.mutedText, alpha: 0.28 });
+    // Start & finish vertical pips
+    this.progressTrack.rect(x, lineY - 5, 2, 10).fill({ color: DISPLAY.palette.blue, alpha: 0.65 });
+    this.progressTrack.rect(x + width - 2, lineY - 6, 3, 12).fill({ color: DISPLAY.palette.amber, alpha: 0.95 });
+
+    // Checkpoint tick marks along the hairline
+    this.track.checkpoints.forEach((cpX, idx) => {
+      const t = Math.max(0, Math.min(1, (cpX - this.track.startX) / span));
+      const px = x + t * width;
+      const passed = idx < checkpointsPassed;
+      this.progressTrack
+        .rect(px - 1, lineY - 4, 2, 8)
+        .fill({ color: passed ? DISPLAY.palette.amber : DISPLAY.palette.mutedText, alpha: passed ? 0.95 : 0.45 });
+    });
+  }
+
+  private drawProgressMarker(): void {
+    this.progressMarker.clear();
+    this.progressMarker
+      .circle(0, 0, 7)
+      .fill({ color: DISPLAY.palette.blue, alpha: 0.28 });
+    this.progressMarker
+      .poly([0, -5, 6, 0, 0, 5, -4, 0])
+      .fill(DISPLAY.palette.white)
+      .stroke({ color: DISPLAY.palette.blue, width: 1.5 });
+  }
+
+  private drawTachFill(litSegments: number, limiterPulse: number): void {
+    this.tachFill.clear();
+    for (let i = 0; i < litSegments && i < this.tachSegments.length; i += 1) {
+      const seg = this.tachSegments[i];
+      const color = seg.zone === 'redline'
+        ? DISPLAY.palette.pink
+        : seg.zone === 'powerband'
+          ? DISPLAY.palette.amber
+          : DISPLAY.palette.blue;
+      const alpha = seg.zone === 'redline' ? limiterPulse : 0.95;
+      this.tachFill.poly(seg.polygon as number[]).fill({ color, alpha });
+    }
+  }
+
+  private shiftLightPositions(): Array<{ x: number; y: number; radius: number }> {
+    const m = this.layoutMetrics;
+    const s = m.scale;
+    const count = DISPLAY.hud.shiftLightCount;
+    const arcRadius = m.tachOuterRadius + 16 * s;
+    const centerDeg = 258;
+    const spreadDeg = 32;
+    const stepDeg = count > 1 ? spreadDeg / (count - 1) : 0;
+    const startDeg = centerDeg - spreadDeg * 0.5;
+    const dotRadius = Math.max(3.2, 4.2 * s);
+
+    const out: Array<{ x: number; y: number; radius: number }> = [];
+    for (let i = 0; i < count; i += 1) {
+      const rad = (startDeg + i * stepDeg) * DEG_TO_RAD;
+      out.push({
+        x: Math.cos(rad) * arcRadius,
+        y: Math.sin(rad) * arcRadius,
+        radius: dotRadius,
+      });
+    }
+    return out;
+  }
+
+  private drawShiftLightsBg(): void {
+    this.shiftLightsBg.clear();
+    for (const pt of this.shiftLightPositions()) {
+      this.shiftLightsBg
+        .circle(pt.x, pt.y, pt.radius)
+        .fill({ color: DISPLAY.palette.midNavy, alpha: 0.72 })
+        .stroke({ color: DISPLAY.palette.mutedText, width: 1, alpha: 0.28 });
+    }
+  }
+
+  private drawShiftLightsFill(litCount: number, atLimiter: boolean, limiterPulse: number): void {
+    this.shiftLightsFill.clear();
+    if (litCount <= 0) return;
+
+    const pts = this.shiftLightPositions();
+    for (let i = 0; i < litCount && i < pts.length; i += 1) {
+      const pt = pts[i];
+      const color = atLimiter || i >= pts.length - 1
+        ? DISPLAY.palette.pink
+        : i >= 2
+          ? DISPLAY.palette.amber
+          : DISPLAY.palette.blue;
+      const alpha = atLimiter ? limiterPulse : 1;
+      this.shiftLightsFill.circle(pt.x, pt.y, pt.radius * 1.9).fill({ color, alpha: alpha * 0.28 });
+      this.shiftLightsFill.circle(pt.x, pt.y, pt.radius).fill({ color, alpha });
+    }
+  }
+
+  private drawGearBadge(redline: boolean, stalled: boolean): void {
+    const s = this.layoutMetrics.scale;
+    const halfW = Math.round(24 * s);
+    const halfH = Math.round(24 * s);
+    const skew = Math.round(6 * s);
+
+    const fillColor = stalled
+      ? DISPLAY.palette.midNavy
+      : redline
+        ? DISPLAY.palette.pink
+        : DISPLAY.palette.amber;
+    const textColor = stalled || redline ? DISPLAY.palette.white : DISPLAY.palette.nightNavy;
+
+    this.gearBg.clear();
+    this.gearBg
+      .poly([
+        -halfW + skew, -halfH,
+        halfW + skew, -halfH,
+        halfW - skew, halfH,
+        -halfW - skew, halfH,
+      ])
+      .fill(fillColor)
+      .stroke({
+        color: stalled ? DISPLAY.palette.blue : DISPLAY.palette.white,
+        width: stalled ? 1.8 : 1.2,
+        alpha: stalled ? 0.9 : 0.35,
+      });
+
+    this.gearValueText.style.fill = textColor;
+    this.gearValueText.position.set(-1, -1);
+  }
+
+  private updateStatusPill(stalled: boolean, wheelie: boolean): void {
+    if (!stalled && !wheelie) {
+      this.statusPillContainer.visible = false;
+      return;
+    }
+
+    const s = this.layoutMetrics.scale;
+    const label = stalled ? 'HOLD CLUTCH' : 'WHEELIE';
+    const accent = stalled ? DISPLAY.palette.amber : DISPLAY.palette.blue;
+    this.statusPillText.text = label;
+    this.statusPillText.style.fill = DISPLAY.palette.nightNavy;
+
+    const halfW = Math.max(38 * s, this.statusPillText.width * 0.5 + 12 * s);
+    const halfH = Math.round(10 * s);
+    const skew = Math.round(4 * s);
+
+    this.statusPillBg.clear();
+    this.statusPillBg
+      .poly([
+        -halfW + skew, -halfH,
+        halfW + skew, -halfH,
+        halfW - skew, halfH,
+        -halfW - skew, halfH,
+      ])
+      .fill(accent);
+    this.statusPillContainer.visible = true;
   }
 
   private initSpeedLines(): void {
@@ -464,7 +812,7 @@ export class HudLayer extends Container {
         graphics: g,
         yFraction,
         speed: 900 + (i % 5) * 260,
-        xOffset: (i / SPEED_LINE_COUNT),
+        xOffset: i / SPEED_LINE_COUNT,
       });
     }
   }
@@ -490,35 +838,74 @@ export class HudLayer extends Container {
     }
   }
 
-  private spawnSticker(label: string, accent: number, x: number, y: number, rotation: number): void {
+  private spawnCallout(title: string, delta: string, accent: number, x: number, y: number): void {
     const container = new Container();
     container.position.set(x, y);
 
-    const text = new Text({
-      text: label,
+    const s = this.layoutMetrics.scale;
+    const titleText = new Text({
+      text: title,
       style: {
-        fill: DISPLAY.palette.nightNavy,
-        fontFamily: 'Impact, "Arial Black", sans-serif',
-        fontSize: 32,
+        fill: DISPLAY.palette.white,
+        fontFamily: DISPLAY.fonts.display,
+        fontSize: Math.max(18, Math.round(24 * s)),
+        fontWeight: '700',
+        fontStyle: 'italic',
         letterSpacing: 2,
+        padding: 8,
       },
     });
-    text.anchor.set(0.5);
+    titleText.anchor.set(0, 0.5);
 
-    const padX = 24;
-    const padY = 12;
-    const bg = new Graphics()
-      .roundRect(-(text.width / 2 + padX), -(text.height / 2 + padY), text.width + padX * 2, text.height + padY * 2, 10)
-      .fill(accent)
-      .stroke({ color: DISPLAY.palette.white, width: 4 });
+    const deltaText = new Text({
+      text: delta,
+      style: {
+        fill: accent,
+        fontFamily: DISPLAY.fonts.mono,
+        fontSize: Math.max(14, Math.round(18 * s)),
+        fontWeight: '700',
+        padding: 6,
+      },
+    });
+    deltaText.anchor.set(0, 0.5);
 
-    container.addChild(bg, text);
+    const gap = 14 * s;
+    const padX = 20 * s;
+    const totalContentW = titleText.width + gap + deltaText.width;
+    const halfW = totalContentW * 0.5 + padX;
+    const halfH = Math.round(20 * s);
+    const skew = Math.round(8 * s);
+    const accentW = Math.round(6 * s);
+
+    titleText.position.set(-totalContentW * 0.5 + 2 * s, 0);
+    deltaText.position.set(titleText.x + titleText.width + gap, 0);
+
+    const bg = new Graphics();
+    // Skewed dark broadcast ribbon
+    bg.poly([
+      -halfW + skew, -halfH,
+      halfW + skew, -halfH,
+      halfW - skew, halfH,
+      -halfW - skew, halfH,
+    ])
+      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.88 })
+      .stroke({ color: accent, width: 1.5, alpha: 0.78 });
+
+    // Left slanted accent slash
+    bg.poly([
+      -halfW + skew, -halfH,
+      -halfW + skew + accentW, -halfH,
+      -halfW - skew + accentW, halfH,
+      -halfW - skew, halfH,
+    ]).fill(accent);
+
+    container.addChild(bg, titleText, deltaText);
     this.popupsContainer.addChild(container);
     this.popups.push({
       container,
       age: 0,
       lifetime: 1.15,
-      targetRotation: rotation,
+      startY: y,
     });
   }
 }

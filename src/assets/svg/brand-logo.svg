@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 128" width="640" height="128">
+  <defs>
+    <!-- Metallic motorsport letter gradient -->
+    <linearGradient id="letterFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="46%" stop-color="#F2F9FF"/>
+      <stop offset="52%" stop-color="#CBE8FF"/>
+      <stop offset="100%" stop-color="#89C7F5"/>
+    </linearGradient>
+
+    <!-- Electric blue speed-bar gradient -->
+    <linearGradient id="speedBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0"/>
+      <stop offset="16%" stop-color="#00AEEF" stop-opacity="1"/>
+      <stop offset="55%" stop-color="#56D4FF" stop-opacity="1"/>
+      <stop offset="88%" stop-color="#00AEEF" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#00AEEF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Tyre rubber track fade gradient -->
+    <linearGradient id="tyreTrackFade" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0"/>
+      <stop offset="12%" stop-color="#00AEEF" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#0B2A4A" stop-opacity="0.68"/>
+      <stop offset="88%" stop-color="#00AEEF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#00AEEF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Single combined ultra-bold motorsport THROTTLE path (100% SVG 1.1 clipPath compatible) -->
+    <path
+      id="throttleWordPath"
+      fill-rule="evenodd"
+      transform="translate(22, 0) skewX(-14)"
+      d="M58 26 H108 V42 H88 V94 H70 V42 H50 V34 Z
+         M116 26 H134 V52 H156 V26 H174 V94 H156 V67 H134 V94 H116 Z
+         M184 26 H230 L241 37 V56 L231 66 L244 94 H224 L211 68 H202 V94 H184 Z M202 41 H220 L224 45 V51 L220 55 H202 Z
+         M262 26 H300 L310 36 V84 L300 94 H262 L252 84 V36 Z M270 42 H292 L294 44 V76 L292 78 H270 L268 76 V44 Z
+         M326 26 H376 V42 H356 V94 H338 V42 H318 V34 Z
+         M390 26 H440 V42 H420 V94 H402 V42 H382 V34 Z
+         M448 26 H466 V78 H498 L492 94 H448 Z
+         M506 26 H560 V41 H524 V53 H550 V67 H524 V79 H560 V94 H506 Z"
+    />
+
+    <!-- Reusable single motorcycle directional chevron tread pair -->
+    <g id="treadPair">
+      <!-- Upper shoulder chevron lug -->
+      <path d="M0 -18 L18 -18 L28 -3 L10 -3 Z"/>
+      <path d="M21 -18 L28 -18 L34 -9 L27 -9 Z" opacity="0.65"/>
+      <!-- Lower shoulder chevron lug (mirrored chevron) -->
+      <path d="M10 3 L28 3 L18 18 L0 18 Z"/>
+      <path d="M27 9 L34 9 L28 18 L21 18 Z" opacity="0.65"/>
+    </g>
+
+    <!-- Diagonal sportbike tyre tread lugs only (for crisp overlay & background) -->
+    <g id="tyreTreadLugs" transform="translate(320, 62) rotate(-9.5)">
+      <use href="#treadPair" x="-295" opacity="0.28"/>
+      <use href="#treadPair" x="-252" opacity="0.48"/>
+      <use href="#treadPair" x="-209" opacity="0.72"/>
+      <use href="#treadPair" x="-166" opacity="0.88"/>
+      <use href="#treadPair" x="-123" opacity="0.96"/>
+      <use href="#treadPair" x="-80"  opacity="1"/>
+      <use href="#treadPair" x="-37"  opacity="1"/>
+      <use href="#treadPair" x="6"    opacity="1"/>
+      <use href="#treadPair" x="49"   opacity="0.96"/>
+      <use href="#treadPair" x="92"   opacity="0.90"/>
+      <use href="#treadPair" x="135"  opacity="0.78"/>
+      <use href="#treadPair" x="178"  opacity="0.62"/>
+      <use href="#treadPair" x="221"  opacity="0.44"/>
+      <use href="#treadPair" x="264"  opacity="0.24"/>
+    </g>
+
+    <!-- Clip mask matching the exact THROTTLE letterforms so tyre marks bite across the name -->
+    <clipPath id="wordmarkClip">
+      <use href="#throttleWordPath"/>
+    </clipPath>
+  </defs>
+
+  <!-- 1. Sweeping dark navy speed backplate (frameless aerodynamic wing) -->
+  <polygon points="58,18 614,18 590,104 34,104" fill="#06101F" opacity="0.72"/>
+
+  <!-- 2. Background motorcycle tyre burnout track sweeping behind and past the name -->
+  <g transform="translate(320, 62) rotate(-9.5)">
+    <rect x="-310" y="-21" width="620" height="42" rx="6" fill="url(#tyreTrackFade)"/>
+  </g>
+  <g fill="#0A1E36" stroke="#00AEEF" stroke-width="1" stroke-opacity="0.48">
+    <use href="#tyreTreadLugs"/>
+  </g>
+
+  <!-- 3. Racing speed streaks flanking left & right -->
+  <polygon points="10,44 60,44 54,50 4,50" fill="#00AEEF" opacity="0.92"/>
+  <polygon points="22,56 54,56 50,60 18,60" fill="#56D4FF" opacity="0.72"/>
+  <polygon points="582,34 630,34 624,40 576,40" fill="#00AEEF" opacity="0.92"/>
+  <polygon points="578,48 616,48 612,52 574,52" fill="#56D4FF" opacity="0.72"/>
+
+  <!-- 4. Hard 3D motorsport drop extrusion + neon rim -->
+  <g transform="translate(5, 6)">
+    <use href="#throttleWordPath" fill="#06101F" stroke="#06101F" stroke-width="8" stroke-linejoin="miter"/>
+  </g>
+  <g transform="translate(2, 3)">
+    <use href="#throttleWordPath" fill="#00AEEF" opacity="0.85"/>
+  </g>
+
+  <!-- 5. Heavy navy outer stroke + bold metallic white letterforms -->
+  <use href="#throttleWordPath" fill="url(#letterFill)" stroke="#06101F" stroke-width="5.5" stroke-linejoin="miter" paint-order="stroke fill"/>
+
+  <!-- 6. Tyre tread scuff marks stamped directly ON the letters (clipped to wordmark) -->
+  <g clip-path="url(#wordmarkClip)">
+    <!-- Rubber tread bite across the name -->
+    <g fill="#06101F" opacity="0.54">
+      <use href="#tyreTreadLugs"/>
+    </g>
+    <!-- Crisp cyan friction rim along the tread edges -->
+    <g fill="none" stroke="#00AEEF" stroke-width="1.2" opacity="0.55">
+      <use href="#tyreTreadLugs"/>
+    </g>
+    <!-- High-gloss top racing bevel highlight -->
+    <rect x="40" y="26" width="560" height="7" fill="#FFFFFF" opacity="0.5"/>
+  </g>
+
+  <!-- 7. Tapered electric blue speed underline -->
+  <polygon points="74,104 574,104 568,111 68,111" fill="url(#speedBar)"/>
+  <!-- Double motorsport corner chevrons on the underline -->
+  <polygon points="578,104 590,104 584,111 572,111" fill="#00AEEF"/>
+  <polygon points="595,104 603,104 597,111 589,111" fill="#56D4FF" opacity="0.85"/>
+</svg>

@@ -2,7 +2,8 @@ import type { TrackId } from '../sim/course';
 import type { RideMode } from '../sim/input';
 import type { ScoreGrade } from '../sim/scoring';
 
-const STORAGE_KEY = 'redline_leaderboard_v1';
+const STORAGE_KEY = 'throttle_leaderboard_v1';
+const LEGACY_STORAGE_KEY = 'redline_leaderboard_v1';
 const MAX_ENTRIES_PER_BOARD = 10;
 
 export interface LeaderboardEntry {
@@ -150,7 +151,7 @@ export class LeaderboardStore {
   private load(): LeaderboardStoreData {
     if (!this.storage) return buildSeededData();
     try {
-      const raw = this.storage.getItem(STORAGE_KEY);
+      const raw = this.storage.getItem(STORAGE_KEY) ?? this.storage.getItem(LEGACY_STORAGE_KEY);
       if (!raw) {
         const seeded = buildSeededData();
         this.storage.setItem(STORAGE_KEY, JSON.stringify(seeded));
@@ -158,6 +159,9 @@ export class LeaderboardStore {
       }
       const parsed = JSON.parse(raw) as LeaderboardStoreData;
       if (!parsed || typeof parsed !== 'object') return buildSeededData();
+      if (!this.storage.getItem(STORAGE_KEY)) {
+        this.storage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
       return parsed;
     } catch {
       return buildSeededData();

@@ -3,6 +3,7 @@ import bikeForkSvg from './svg/bike-fork.svg?raw';
 import bikeRiderSvg from './svg/bike-rider.svg?raw';
 import bikeSwingarmSvg from './svg/bike-swingarm.svg?raw';
 import bikeWheelSvg from './svg/bike-wheel.svg?raw';
+import brandLogoSvg from './svg/brand-logo.svg?raw';
 import doodleTileSvg from './svg/doodle-tile.svg?raw';
 import exhaustFlameSvg from './svg/exhaust-flame.svg?raw';
 import exhaustFlame2Svg from './svg/exhaust-flame-2.svg?raw';
@@ -24,7 +25,8 @@ export type AssetId =
   | 'exhaustFlame2'
   | 'exhaustFlame3'
   | 'rampChevron1'
-  | 'rampChevron2';
+  | 'rampChevron2'
+  | 'brandLogo';
 
 export type AnimatedAssetId = 'exhaustFlameAnim' | 'rampChevronAnim';
 
@@ -138,6 +140,13 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
     resolution: 2,
     anchor: { x: 0.5, y: 0.5 },
     worldSize: { width: 1.5, height: 0.75 },
+  },
+  brandLogo: {
+    id: 'brandLogo',
+    rawSvg: brandLogoSvg,
+    resolution: 3,
+    anchor: { x: 0.5, y: 0 },
+    worldSize: { width: 5, height: 1 },
   },
 };
 

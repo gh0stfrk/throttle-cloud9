@@ -42,7 +42,7 @@ export class GameView {
     this.skyLayer = new SkyLayer(assets);
     this.roadLayer = new RoadLayer(assets, simulation.track);
     this.bikeRig = new BikeRig(assets);
-    this.hudLayer = new HudLayer(simulation.track);
+    this.hudLayer = new HudLayer(simulation.track, assets);
 
     this.buildLandingGuide();
     this.effectsLayer.addChild(this.landingGuide);

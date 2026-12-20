@@ -198,11 +198,23 @@ export const GAMEPAD = {
 } as const;
 
 export const AUDIO = {
-  engineBaseHz: 55,
-  engineMaxHz: 210,
-  engineFilterClosedHz: 420,
-  engineFilterOpenHz: 2400,
-  effectDurationSeconds: 0.16,
+  masterGain: 0.85,
+  engineBaseHz: 36,
+  engineMaxHz: 196,
+  engineFilterClosedHz: 340,
+  engineFilterOpenHz: 3200,
+  engineFormantMinHz: 260,
+  engineFormantMaxHz: 780,
+  limiterStutterHz: 23,
+  decelPopMinRpm: 7200,
+  decelPopThrottleDrop: 0.45,
+  decelPopCooldownSeconds: 0.22,
+  windSpeedReference: 38,
+  tireSpeedReference: 32,
+  maxTotalVoices: 20,
+  musicBpm: 128,
+  musicBaseGain: 0.24,
+  effectDurationSeconds: 0.22,
 } as const;
 
 export const DISPLAY = {
@@ -219,6 +231,30 @@ export const DISPLAY = {
     amber: 0xffb547,
     pink: 0xff318c,
     mutedText: 0x8fb4d8,
+  },
+  fonts: {
+    display: '"Chakra Petch", sans-serif',
+    mono: '"JetBrains Mono", monospace',
+  },
+  hud: {
+    referenceWidth: 1920,
+    referenceHeight: 1080,
+    minScale: 0.68,
+    maxScale: 1.25,
+    safeInsetXFraction: 0.024,
+    safeInsetYFraction: 0.028,
+    minSafeInsetX: 24,
+    minSafeInsetY: 20,
+    tachSegmentCount: 28,
+    /** Sweep from lower-left (145 deg) clockwise over top to lower-right (345 deg) in canvas degrees. */
+    tachStartDeg: 145,
+    tachEndDeg: 345,
+    tachOuterRadius: 112,
+    tachInnerRadius: 90,
+    tachRedlineThreshold: 0.86,
+    tachPowerbandThreshold: 0.68,
+    shiftLightCount: 5,
+    shiftLightStartRatio: 0.78,
   },
   background: 0x06101f,
 } as const;

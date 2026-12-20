@@ -1,6 +1,6 @@
 <div align="center">
 
-# THROTTLE
+<img src="src/assets/svg/brand-logo.svg" alt="THROTTLE" width="480" />
 
 **A side-view night-time motorcycle time trial for the browser, built for an event booth.**
 

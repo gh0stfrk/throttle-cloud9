@@ -1,6 +1,6 @@
 # Game design
 
-Working title: **Redline**. The name may change, so keep it in one constant.
+Title: **Throttle**. Keep the name in one constant (`GAME_NAME` in `src/config.ts`).
 
 A fan walks up to an event booth, picks up a controller, and races a motorcycle over a fixed course against the clock and a ghost rider. A ride lasts up to 60 seconds. Anyone can play with one trigger and one stick. Experts gain time with manual gears and clutch.
 
