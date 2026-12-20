@@ -142,6 +142,35 @@ canvas {
   border-color: #ffb547;
 }
 
+.rl-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rl-mode-btn {
+  border-color: #ffb547;
+  color: #ffb547;
+}
+
+.rl-modal-hints {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(0, 174, 239, 0.25);
+  color: #8fb4d8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+.rl-focused {
+  outline: 3px solid #ffb547;
+  outline-offset: 2px;
+  box-shadow: 0 0 22px rgba(255, 181, 71, 0.45);
+}
+
 .rl-track-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

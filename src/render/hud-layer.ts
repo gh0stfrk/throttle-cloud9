@@ -5,6 +5,10 @@ import type { SimulationEvent, SimulationSnapshot } from '../sim/sim';
 import { easeOutBack, type FeedbackFrameState } from './feedback';
 
 const SPEED_LINE_COUNT = 14;
+const KEYBOARD_CONTROLS_HINT =
+  'W/↑ THROTTLE   S/↓ BRAKE   A/D LEAN   Q/E SHIFT   SPACE CLUTCH   F/B BOOST   R RESTART   M MODE   T TRACKS   L BOARD';
+const GAMEPAD_CONTROLS_HINT =
+  'RT THROTTLE   LT BRAKE   L-STICK LEAN   LB/RB SHIFT   A CLUTCH   B BOOST   X RESTART   Y MODE   START TRACKS   VIEW BOARD';
 
 interface StickerPopup {
   container: Container;
@@ -59,6 +63,7 @@ export class HudLayer extends Container {
   private lastGear = 1;
   private gearPopElapsed = 0;
   private elapsedSeconds = 0;
+  private gamepadConnected = false;
 
   constructor(track: TrackDefinition = TRACKS[0]) {
     super();
@@ -163,7 +168,7 @@ export class HudLayer extends Container {
     });
 
     this.controlsText = new Text({
-      text: 'W/↑ THROTTLE   S/↓ BRAKE   A/D LEAN   Q/E SHIFT   M MODE   T TRACKS   L LEADERBOARD   R RESTART   V MOTION',
+      text: KEYBOARD_CONTROLS_HINT,
       style: {
         fill: DISPLAY.palette.white,
         fontFamily: '"Courier New", monospace',
@@ -220,6 +225,12 @@ export class HudLayer extends Container {
     if (this.lastWidth > 0 && this.lastHeight > 0) {
       this.layout(this.lastWidth, this.lastHeight);
     }
+  }
+
+  setGamepadConnected(connected: boolean): void {
+    if (this.gamepadConnected === connected) return;
+    this.gamepadConnected = connected;
+    this.controlsText.text = connected ? GAMEPAD_CONTROLS_HINT : KEYBOARD_CONTROLS_HINT;
   }
 
   triggerEvents(events: readonly SimulationEvent[], width: number, height: number): void {

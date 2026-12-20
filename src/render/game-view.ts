@@ -1,9 +1,10 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import type { GameAssets } from '../assets/registry';
-import { CAMERA, DISPLAY } from '../config';
+import { DISPLAY, SKILLS } from '../config';
 import type { TrackDefinition } from '../sim/course';
 import type { Simulation, SimulationEvent, SimulationSnapshot } from '../sim/sim';
 import { BikeRig } from './bike-rig';
+import { CameraController, type PredictedLanding } from './camera-controller';
 import { FeedbackController, type FeedbackFrameState } from './feedback';
 import { HudLayer } from './hud-layer';
 import { RoadLayer } from './road-layer';
@@ -26,12 +27,10 @@ export class GameView {
   private readonly hudLayer: HudLayer;
   private readonly simulation: Simulation;
   private readonly particles: DustParticle[] = [];
+  private readonly landingGuide = new Graphics();
   readonly feedback = new FeedbackController();
+  readonly camera = new CameraController();
 
-  private cameraInitialized = false;
-  private smoothCameraX = 0;
-  private smoothCameraY = 0;
-  private smoothZoom: number = CAMERA.baseZoom;
   private lastFeedbackState: FeedbackFrameState = this.feedback.update(0);
 
   constructor(
@@ -45,6 +44,9 @@ export class GameView {
     this.bikeRig = new BikeRig(assets);
     this.hudLayer = new HudLayer(simulation.track);
 
+    this.buildLandingGuide();
+    this.effectsLayer.addChild(this.landingGuide);
+
     this.worldLayer.addChild(
       this.roadLayer,
       this.effectsLayer,
@@ -55,9 +57,9 @@ export class GameView {
 
   reset(): void {
     this.feedback.reset();
+    this.camera.reset();
     this.roadLayer.resetCheckpoints();
-    this.cameraInitialized = false;
-    this.smoothZoom = CAMERA.baseZoom;
+    this.landingGuide.visible = false;
     this.lastFeedbackState = this.feedback.update(0);
   }
 
@@ -65,6 +67,10 @@ export class GameView {
     this.roadLayer.setTrack(track);
     this.hudLayer.setTrack(track);
     this.reset();
+  }
+
+  setGamepadConnected(connected: boolean): void {
+    this.hudLayer.setGamepadConnected(connected);
   }
 
   toggleReducedMotion(): boolean {
@@ -120,50 +126,28 @@ export class GameView {
       this.spawnBurst(rearWheelPos.x - 0.15, rearWheelPos.y - 0.28, 1, DISPLAY.palette.blue);
     }
 
-    // Responsive close-up camera framing: hero-sized bike with dynamic speed/airborne sightlines
-    const basePixelsPerMeter = Math.max(
-      CAMERA.minPixelsPerMeter,
-      Math.min(CAMERA.maxPixelsPerMeter, height / CAMERA.visibleMetersHeight),
+    // Dynamic action-mode & airborne landing-aware camera framing
+    const cam = this.camera.update(
+      snapshot,
+      this.simulation.track.points,
+      width,
+      height,
+      clampedDt,
+      this.feedback.isReducedMotion,
     );
-    const speedFraction = Math.min(1, snapshot.speed / CAMERA.speedForFullZoomOut);
-    const airborne = !snapshot.rearWheelGrounded && !snapshot.frontWheelGrounded;
-    const targetZoom = CAMERA.baseZoom
-      - CAMERA.speedZoomOut * speedFraction
-      - (airborne ? CAMERA.airZoomOut : 0);
-
-    const lookAhead = Math.max(
-      -2,
-      Math.min(CAMERA.maxLookAheadMeters, snapshot.velocity.x * CAMERA.lookAheadSeconds),
-    );
-    const targetCameraX = snapshot.position.x + lookAhead;
-    const targetCameraY = snapshot.position.y + 0.55;
-
-    if (!this.cameraInitialized) {
-      this.smoothCameraX = targetCameraX;
-      this.smoothCameraY = targetCameraY;
-      this.smoothZoom = targetZoom;
-      this.cameraInitialized = true;
-    } else {
-      const posAlpha = 1 - Math.exp(-CAMERA.smoothLambda * clampedDt);
-      const zoomAlpha = 1 - Math.exp(-CAMERA.zoomSmoothLambda * clampedDt);
-      this.smoothCameraX += (targetCameraX - this.smoothCameraX) * posAlpha;
-      this.smoothCameraY += (targetCameraY - this.smoothCameraY) * posAlpha;
-      this.smoothZoom += (targetZoom - this.smoothZoom) * zoomAlpha;
-    }
-
-    const scale = basePixelsPerMeter * this.smoothZoom;
     const feel = this.lastFeedbackState;
 
-    this.skyLayer.update(width, height, this.smoothCameraX, clampedDt);
+    this.skyLayer.update(width, height, cam.x, clampedDt);
     this.roadLayer.update(snapshot.speed, snapshot.position.x, clampedDt);
+    this.updateLandingGuide(snapshot, cam.predictedLanding, cam.airClearanceMeters);
 
     // Apply camera transform with decaying trauma offset & subtle roll
-    this.worldLayer.pivot.set(this.smoothCameraX, this.smoothCameraY);
-    this.worldLayer.scale.set(scale, -scale);
+    this.worldLayer.pivot.set(cam.x, cam.y);
+    this.worldLayer.scale.set(cam.scale, -cam.scale);
     this.worldLayer.rotation = feel.shakeRollRad;
     this.worldLayer.position.set(
-      width * CAMERA.anchorScreenX + feel.shakeX,
-      height * CAMERA.anchorScreenY + feel.shakeY,
+      width * cam.anchorScreenX + feel.shakeX,
+      height * cam.anchorScreenY + feel.shakeY,
     );
 
     this.bikeRig.update(
@@ -222,4 +206,50 @@ export class GameView {
       p.graphics.scale.set(s);
     }
   }
+
+  private buildLandingGuide(): void {
+    // Cached white vector bracket aligned with landing slope; tinted cyan (aligned) or amber (adjust pitch)
+    this.landingGuide
+      .moveTo(-1.35, 0.08)
+      .lineTo(1.35, 0.08)
+      .stroke({ color: 0xffffff, width: 0.16, cap: 'round' })
+      .moveTo(-1.35, 0.08)
+      .lineTo(-1.0, 0.42)
+      .moveTo(1.35, 0.08)
+      .lineTo(1.0, 0.42)
+      .stroke({ color: 0xffffff, width: 0.1, cap: 'round' })
+      .moveTo(-0.32, 0.58)
+      .lineTo(0, 0.24)
+      .lineTo(0.32, 0.58)
+      .stroke({ color: 0xffffff, width: 0.09, cap: 'round', join: 'round' });
+    this.landingGuide.blendMode = 'add';
+    this.landingGuide.visible = false;
+  }
+
+  private updateLandingGuide(
+    snapshot: SimulationSnapshot,
+    landing: PredictedLanding | null,
+    airClearanceMeters: number,
+  ): void {
+    if (!landing || snapshot.crashed || airClearanceMeters < 1.15) {
+      this.landingGuide.visible = false;
+      return;
+    }
+
+    const angleDiff = Math.abs(normalizeAngleRad(snapshot.angle - landing.slopeRad));
+    const aligned = angleDiff <= SKILLS.cleanLandingAngleRad;
+
+    this.landingGuide.visible = true;
+    this.landingGuide.position.set(landing.x, landing.y);
+    this.landingGuide.rotation = landing.slopeRad;
+    this.landingGuide.tint = aligned ? DISPLAY.palette.blue : DISPLAY.palette.amber;
+    this.landingGuide.alpha = Math.min(0.85, (airClearanceMeters - 1.0) / 1.4);
+  }
+}
+
+function normalizeAngleRad(angle: number): number {
+  let wrapped = angle % (Math.PI * 2);
+  if (wrapped > Math.PI) wrapped -= Math.PI * 2;
+  if (wrapped < -Math.PI) wrapped += Math.PI * 2;
+  return wrapped;
 }

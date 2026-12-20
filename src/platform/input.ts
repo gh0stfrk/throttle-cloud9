@@ -1,5 +1,12 @@
-import { ENGINE, RUMBLE } from '../config';
+import { ENGINE, GAMEPAD, RUMBLE } from '../config';
 import type { InputState } from '../sim/input';
+import {
+  applyStickDeadZone,
+  GamepadActionTracker,
+  getGamepadButtonValue,
+  isGamepadButtonPressed,
+  type GamepadAction,
+} from './gamepad-actions';
 
 interface RumbleActuator {
   playEffect(
@@ -10,6 +17,8 @@ interface RumbleActuator {
 
 export class InputController {
   private readonly keys = new Set<string>();
+  private readonly actionTracker = new GamepadActionTracker();
+  private readonly suppressedPadButtons = new Set<number>();
   private shiftUpPending = false;
   private shiftDownPending = false;
   private padShiftUpHeld = false;
@@ -22,21 +31,65 @@ export class InputController {
     window.addEventListener('blur', this.clearKeys);
   }
 
+  isGamepadConnected(): boolean {
+    return this.getGamepad() !== null;
+  }
+
+  readMenuActions(dtSeconds: number): GamepadAction[] {
+    return this.actionTracker.poll(this.getGamepad(), dtSeconds);
+  }
+
+  /**
+   * Prevents menu-confirm (A), menu-back (B), or tab (LB/RB) presses from bleeding into
+   * riding controls (clutch/boost/shift) on the frame a modal closes.
+   */
+  suppressRidingButtonsUntilRelease(): void {
+    const pad = this.getGamepad();
+    const buttons = pad?.buttons ?? [];
+    for (const index of [
+      GAMEPAD.buttons.confirm,
+      GAMEPAD.buttons.back,
+      GAMEPAD.buttons.shiftDown,
+      GAMEPAD.buttons.shiftUp,
+    ]) {
+      if (isGamepadButtonPressed(buttons[index])) {
+        this.suppressedPadButtons.add(index);
+      }
+    }
+  }
+
   readStepInput(): InputState {
     const pad = this.getGamepad();
     const buttons = pad?.buttons ?? [];
     const axes = pad?.axes ?? [];
-    const padThrottle = buttonValue(buttons[7]);
-    const padBrake = buttonValue(buttons[6]);
-    const padShiftUpHeld = buttonPressed(buttons[5]);
-    const padShiftDownHeld = buttonPressed(buttons[4]);
+
+    // Release any suppressed buttons once the player lifts their finger
+    for (const index of Array.from(this.suppressedPadButtons)) {
+      if (!isGamepadButtonPressed(buttons[index])) {
+        this.suppressedPadButtons.delete(index);
+      }
+    }
+
+    const padThrottle = getGamepadButtonValue(buttons[GAMEPAD.buttons.throttle]);
+    const padBrake = getGamepadButtonValue(buttons[GAMEPAD.buttons.brake]);
+    const padShiftUpHeld = !this.suppressedPadButtons.has(GAMEPAD.buttons.shiftUp)
+      && isGamepadButtonPressed(buttons[GAMEPAD.buttons.shiftUp]);
+    const padShiftDownHeld = !this.suppressedPadButtons.has(GAMEPAD.buttons.shiftDown)
+      && isGamepadButtonPressed(buttons[GAMEPAD.buttons.shiftDown]);
     const padShiftUp = padShiftUpHeld && !this.padShiftUpHeld;
     const padShiftDown = padShiftDownHeld && !this.padShiftDownHeld;
     this.padShiftUpHeld = padShiftUpHeld;
     this.padShiftDownHeld = padShiftDownHeld;
+
+    const padClutch = this.suppressedPadButtons.has(GAMEPAD.buttons.confirm)
+      ? 0
+      : getGamepadButtonValue(buttons[GAMEPAD.buttons.confirm]);
+    const padBoost = !this.suppressedPadButtons.has(GAMEPAD.buttons.back)
+      && isGamepadButtonPressed(buttons[GAMEPAD.buttons.back]);
+
     const keyboardLean = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight'))
       - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
-    const padLean = applyDeadZone(axes[0] ?? 0);
+    const padLean = applyStickDeadZone(axes[GAMEPAD.axes.leftX] ?? 0);
     const lean = Math.abs(keyboardLean) > Math.abs(padLean) ? keyboardLean : padLean;
     const input: InputState = {
       throttle: Math.max(Number(this.keys.has('KeyW') || this.keys.has('ArrowUp')), padThrottle),
@@ -44,8 +97,8 @@ export class InputController {
       lean,
       shiftUp: this.shiftUpPending || padShiftUp,
       shiftDown: this.shiftDownPending || padShiftDown,
-      clutch: Math.max(Number(this.keys.has('Space')), buttonValue(buttons[0])),
-      boost: this.keys.has('KeyB') || buttonPressed(buttons[1]),
+      clutch: Math.max(Number(this.keys.has('Space')), padClutch),
+      boost: this.keys.has('KeyF') || this.keys.has('KeyB') || padBoost,
     };
     this.shiftUpPending = false;
     this.shiftDownPending = false;
@@ -111,28 +164,16 @@ export class InputController {
 
   private clearKeys = (): void => {
     this.keys.clear();
+    this.actionTracker.reset();
+    this.suppressedPadButtons.clear();
     this.padShiftUpHeld = false;
     this.padShiftDownHeld = false;
   };
 }
 
-function buttonValue(button: GamepadButton | undefined): number {
-  return button?.value ?? Number(Boolean(button?.pressed));
-}
-
-function buttonPressed(button: GamepadButton | undefined): boolean {
-  return Boolean(button?.pressed || (button?.value ?? 0) > 0.5);
-}
-
-function applyDeadZone(value: number): number {
-  const deadZone = 0.12;
-  if (Math.abs(value) <= deadZone) return 0;
-  return Math.sign(value) * (Math.abs(value) - deadZone) / (1 - deadZone);
-}
-
 function isGameKey(code: string): boolean {
   return [
-    'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyB', 'Space',
+    'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyB', 'Space',
     'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   ].includes(code);
 }

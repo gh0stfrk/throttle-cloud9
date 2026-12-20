@@ -60,11 +60,22 @@ async function startGame(): Promise<void> {
     overlay.syncContext(simulation.track.id, simulation.mode);
   };
 
+  const toggleMode = (): void => {
+    resultsOpenTimer = -1;
+    resultsShown = false;
+    simulation.switchMode();
+    view.reset();
+    overlay.syncContext(simulation.track.id, simulation.mode);
+  };
+
   const overlay = new OverlayUI(root, leaderboard, {
     onRestart: restartRun,
     onSelectTrack: selectTrack,
     onNextTrack: nextTrack,
-    onClose: () => undefined,
+    onToggleMode: toggleMode,
+    onClose: () => {
+      inputController.suppressRidingButtonsUntilRelease();
+    },
   });
   overlay.syncContext(simulation.track.id, simulation.mode);
 
@@ -91,17 +102,50 @@ async function startGame(): Promise<void> {
     }
     if (overlay.isTypingInInput()) return;
 
+    if (overlay.isOpen()) {
+      if (event.code === 'ArrowLeft') {
+        event.preventDefault();
+        overlay.handleAction('navLeft');
+        unlockAudio();
+        return;
+      }
+      if (event.code === 'ArrowRight') {
+        event.preventDefault();
+        overlay.handleAction('navRight');
+        unlockAudio();
+        return;
+      }
+      if (event.code === 'ArrowUp') {
+        event.preventDefault();
+        overlay.handleAction('navUp');
+        unlockAudio();
+        return;
+      }
+      if (event.code === 'ArrowDown') {
+        event.preventDefault();
+        overlay.handleAction('navDown');
+        unlockAudio();
+        return;
+      }
+      if (event.code === 'Enter') {
+        event.preventDefault();
+        overlay.handleAction('confirm');
+        unlockAudio();
+        return;
+      }
+    }
+
     if (event.code === 'F1') event.preventDefault();
     if (event.code === 'KeyR') {
       overlay.close();
       restartRun();
     } else if (event.code === 'KeyM') {
-      overlay.close();
-      resultsOpenTimer = -1;
-      resultsShown = false;
-      simulation.switchMode();
-      view.reset();
-      overlay.syncContext(simulation.track.id, simulation.mode);
+      if (overlay.currentScreen === 'tracks' || overlay.currentScreen === 'leaderboard') {
+        overlay.handleAction('mode');
+      } else {
+        overlay.close();
+        toggleMode();
+      }
     } else if (event.code === 'KeyT') {
       if (overlay.currentScreen === 'tracks') overlay.close();
       else overlay.openTracks(simulation.track.id, simulation.mode);
@@ -135,6 +179,26 @@ async function startGame(): Promise<void> {
     if (lastTime === 0) lastTime = timestamp;
     const frameDt = Math.max(0, (timestamp - lastTime) / 1000);
     lastTime = timestamp;
+
+    const gamepadConnected = inputController.isGamepadConnected();
+    overlay.setGamepadConnected(gamepadConnected);
+    view.setGamepadConnected(gamepadConnected);
+
+    const padActions = inputController.readMenuActions(frameDt);
+    for (const action of padActions) {
+      unlockAudio();
+      if (overlay.isOpen()) {
+        overlay.handleAction(action);
+      } else if (action === 'restart') {
+        restartRun();
+      } else if (action === 'mode') {
+        toggleMode();
+      } else if (action === 'tracks') {
+        overlay.openTracks(simulation.track.id, simulation.mode);
+      } else if (action === 'leaderboard') {
+        overlay.openLeaderboard(simulation.track.id, simulation.mode);
+      }
+    }
 
     // Feedback (hit-stop, trauma shake, UI eases) runs on unscaled real time
     const feel = view.stepFeedback(frameDt);

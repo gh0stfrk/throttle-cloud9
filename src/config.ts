@@ -110,20 +110,44 @@ export const SCORING = {
 } as const;
 
 export const CAMERA = {
-  /** Target vertical world span (in meters) visible at rest; keeps the bike hero-sized across screen sizes. */
-  visibleMetersHeight: 9.2,
+  /** Target vertical world span (in meters) visible at rest; keeps the bike hero-sized at start. */
+  visibleMetersHeight: 10.2,
   minPixelsPerMeter: 56,
   maxPixelsPerMeter: 130,
   baseZoom: 1.0,
-  speedZoomOut: 0.30,
-  airZoomOut: 0.10,
-  speedForFullZoomOut: 38,
-  lookAheadSeconds: 0.28,
-  maxLookAheadMeters: 6.5,
-  anchorScreenX: 0.32,
-  anchorScreenY: 0.68,
+  /** Minimum zoom floor during big jumps so the bike stays readable while showing the full landing. */
+  minZoom: 0.36,
+  /** Action-mode pullback from forward speed. */
+  speedZoomOut: 0.38,
+  /** Extra pullback during wheelies and steep-angle stunts. */
+  stuntZoomOut: 0.12,
+  /** Baseline pullback when airborne before dynamic landing-fit pullback. */
+  airZoomOut: 0.16,
+  /** Steadier wide zoom ceiling when reduced-motion mode is active. */
+  reducedMotionZoom: 0.68,
+  speedForFullZoomOut: 32,
+  lookAheadSeconds: 0.32,
+  maxLookAheadMeters: 9.0,
+  anchorScreenX: 0.30,
+  anchorScreenY: 0.66,
+  /** Minimum horizontal screen fraction for the bike so look-ahead never crops it off the left edge. */
+  minBikeScreenX: 0.20,
+  /** Usable vertical screen band (between top HUD and bottom HUD) for fitting bike + landing. */
+  usableHeightFraction: 0.72,
+  /** Usable horizontal screen band ahead of the bike for fitting predicted landing. */
+  usableAheadFraction: 0.68,
+  /** Vertical headroom above the bike center kept inside frame during jumps/stunts (meters). */
+  airHeadroomMeters: 2.8,
+  /** Road depth below the landing surface kept inside frame so the slope reads clearly (meters). */
+  landingGroundMarginMeters: 2.6,
+  /** Extra horizontal margin past the predicted landing point (meters). */
+  landingAheadMarginMeters: 4.0,
+  /** Brief post-landing zoom-out hold so consecutive rollers do not pump the camera. */
+  airHoldSeconds: 0.38,
   smoothLambda: 8.5,
-  zoomSmoothLambda: 4.5,
+  zoomOutLambda: 6.5,
+  zoomInLambda: 2.2,
+  reducedMotionZoomLambda: 2.0,
 } as const;
 
 export const GAME_FEEL = {
@@ -143,6 +167,34 @@ export const RUMBLE = {
   engineHighFrequency: 0.35,
   landingDurationMs: 120,
   crashDurationMs: 300,
+} as const;
+
+export const GAMEPAD = {
+  /** Standard W3C Gamepad button indices (Xbox / PlayStation / Switch Pro layout). */
+  buttons: {
+    confirm: 0,     // A / Cross (Clutch while riding)
+    back: 1,        // B / Circle (Boost while riding)
+    restart: 2,     // X / Square (Consistent Restart / Race Again everywhere)
+    mode: 3,        // Y / Triangle (Switch Rookie/Pro mode; Next Track on Results)
+    shiftDown: 4,   // LB / L1 (Prev tab in menus)
+    shiftUp: 5,     // RB / R1 (Next tab in menus)
+    brake: 6,       // LT / L2
+    throttle: 7,    // RT / R2
+    leaderboard: 8, // View / Back / Select (Toggle Leaderboard)
+    tracks: 9,      // Menu / Start (Toggle Tracks menu)
+    dpadUp: 12,
+    dpadDown: 13,
+    dpadLeft: 14,
+    dpadRight: 15,
+  },
+  axes: {
+    leftX: 0,
+    leftY: 1,
+  },
+  rideDeadZone: 0.12,
+  menuAxisThreshold: 0.55,
+  menuRepeatDelaySeconds: 0.34,
+  menuRepeatIntervalSeconds: 0.14,
 } as const;
 
 export const AUDIO = {
