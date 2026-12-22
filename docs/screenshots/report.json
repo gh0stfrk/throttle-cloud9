@@ -1,0 +1,37 @@
+{
+  "browser": "Edg/159.0.4402.72",
+  "viewport": [
+    1600,
+    900
+  ],
+  "target": "dist:dist",
+  "captured": [
+    {
+      "name": "01-start-grid",
+      "file": "01-start-grid.png",
+      "bytes": 130103
+    },
+    {
+      "name": "02-high-speed-action",
+      "file": "02-high-speed-action.png",
+      "bytes": 121939
+    },
+    {
+      "name": "03-skyline-jump-airborne",
+      "file": "03-skyline-jump-airborne.png",
+      "bytes": 135220
+    },
+    {
+      "name": "04-track-select",
+      "file": "04-track-select.png",
+      "bytes": 491132
+    },
+    {
+      "name": "05-leaderboard",
+      "file": "05-leaderboard.png",
+      "bytes": 492026
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": []
+}

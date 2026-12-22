@@ -26,6 +26,8 @@ Screenshots and short clips of the tools at work are worth saving too.
 | 2026-12-20 | Air / Junie (agent: Junie) | Removed pink (`#FF318C`) and yellow/amber (`#FFB547`) accents from the `THROTTLE` emblem (`src/assets/svg/brand-logo.svg`) to keep a pure blue palette, and increased the emblem display size in `src/render/hud-layer.ts` with adjusted progress-bar clearance in `src/render/hud-layout.ts` | |
 | 2026-12-20 | Air / Junie (agent: Junie) | Added the `THROTTLE` brand emblem (`src/assets/svg/brand-logo.svg`) to the Finish Results, Top 10 Leaderboard, and Track Select screens, and redesigned the Results screen and Top 10 Leaderboard (`src/render/overlay-ui.ts`, `src/style.css`) into a clean chamfered motorsport layout with a hero score/time/par-delta strip, 3-chip run telemetry + hairlined score ledger, Top 3 Podium showcase, and MotoGP-style proportional-bar timing tower | |
 | 2026-12-21 | Air / Junie (agent: Junie) | Added the `THROTTLE` SVG logo emblem (`src/assets/svg/brand-logo.svg`) to the header of `README.md` | |
+| 2026-12-21 | Air / Junie (agent: Junie) | Created a 3:2 (`1200×800`) Devpost project thumbnail of the `THROTTLE` logo (`docs/devpost-thumbnail.svg` vector source and rendered `docs/devpost-thumbnail.png`) styled in the game's blue night-arena motorsport palette | |
+| 2026-12-21 | Air / Junie (agent: Junie) | Created a reusable zero-dependency `game-screenshots` Agent Skill (`.agents/skills/game-screenshots/SKILL.md`, `scripts/capture-screenshots.mjs`, `plans/throttle-devpost.json`) using headless Edge/Chrome CDP, ran the production build, and captured 5 verified `1600×900` gameplay and UI screenshots for Devpost in `docs/screenshots/` | |
 
 ## Entry to copy
 

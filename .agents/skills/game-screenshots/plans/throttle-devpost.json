@@ -1,0 +1,43 @@
+{
+  "viewport": [1600, 900],
+  "waitForSelector": "canvas",
+  "settleMs": 2200,
+  "steps": [
+    { "capture": "01-start-grid" },
+
+    { "down": "KeyW" },
+    { "down": "KeyF" },
+    { "wait": 2400 },
+    { "press": "KeyE" },
+    { "wait": 1600 },
+    { "press": "KeyE" },
+    { "wait": 1400 },
+    { "capture": "02-high-speed-action" },
+    { "up": "KeyF" },
+    { "up": "KeyW" },
+
+    { "press": "Digit2" },
+    { "wait": 450 },
+    { "down": "KeyW" },
+    { "down": "KeyF" },
+    { "wait": 2000 },
+    { "press": "KeyE" },
+    { "wait": 1800 },
+    { "press": "KeyE" },
+    { "wait": 1800 },
+    { "capture": "03-skyline-jump-airborne" },
+    { "up": "KeyF" },
+    { "up": "KeyW" },
+
+    { "press": "KeyT" },
+    { "wait": 350 },
+    { "capture": "04-track-select" },
+    { "press": "Escape" },
+    { "wait": 250 },
+
+    { "press": "KeyL" },
+    { "wait": 350 },
+    { "capture": "05-leaderboard" },
+    { "press": "Escape" }
+  ]
+}

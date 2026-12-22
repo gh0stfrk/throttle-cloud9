@@ -1,0 +1,272 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <!-- Deep night-arena sky gradient -->
+    <linearGradient id="bgSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#030914"/>
+      <stop offset="48%" stop-color="#06101F"/>
+      <stop offset="76%" stop-color="#0B2A4A"/>
+      <stop offset="100%" stop-color="#051326"/>
+    </linearGradient>
+
+    <!-- Centerpiece electric-cyan spotlight behind the THROTTLE logo -->
+    <radialGradient id="centerGlow" cx="50%" cy="49%" r="48%" fx="50%" fy="49%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0.34"/>
+      <stop offset="42%" stop-color="#00AEEF" stop-opacity="0.12"/>
+      <stop offset="75%" stop-color="#0B2A4A" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#06101F" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle top-right & bottom-left arena searchlight beams -->
+    <linearGradient id="beamLeft" x1="0%" y1="100%" x2="80%" y2="0%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0.16"/>
+      <stop offset="60%" stop-color="#56D4FF" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#00AEEF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamRight" x1="100%" y1="100%" x2="20%" y2="0%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0.16"/>
+      <stop offset="60%" stop-color="#56D4FF" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#00AEEF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Horizon neon road glow -->
+    <linearGradient id="horizonGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0.22"/>
+      <stop offset="35%" stop-color="#0B2A4A" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#030914" stop-opacity="0.92"/>
+    </linearGradient>
+
+    <!-- Horizontal neon rail gradient -->
+    <linearGradient id="neonRail" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#00AEEF" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#56D4FF" stop-opacity="1"/>
+      <stop offset="82%" stop-color="#00AEEF" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#00AEEF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Full-canvas subtle background tyre track fade -->
+    <linearGradient id="bgTyreFade" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#00AEEF" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#00AEEF" stop-opacity="0.26"/>
+      <stop offset="82%" stop-color="#00AEEF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#00AEEF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Metallic motorsport letter gradient (from brand-logo.svg) -->
+    <linearGradient id="letterFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="46%" stop-color="#F2F9FF"/>
+      <stop offset="52%" stop-color="#CBE8FF"/>
+      <stop offset="100%" stop-color="#89C7F5"/>
+    </linearGradient>
+
+    <!-- Electric blue speed-bar gradient (from brand-logo.svg) -->
+    <linearGradient id="speedBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0"/>
+      <stop offset="16%" stop-color="#00AEEF" stop-opacity="1"/>
+      <stop offset="55%" stop-color="#56D4FF" stop-opacity="1"/>
+      <stop offset="88%" stop-color="#00AEEF" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#00AEEF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Tyre rubber track fade gradient (from brand-logo.svg) -->
+    <linearGradient id="tyreTrackFade" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#00AEEF" stop-opacity="0"/>
+      <stop offset="12%" stop-color="#00AEEF" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#0B2A4A" stop-opacity="0.68"/>
+      <stop offset="88%" stop-color="#00AEEF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#00AEEF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- 4-point twinkling night-arena star -->
+    <path id="star4" d="M0 -8 L2 -2 L8 0 L2 2 L0 8 L-2 2 L-8 0 L-2 -2 Z"/>
+
+    <!-- Single combined ultra-bold motorsport THROTTLE path -->
+    <path
+      id="throttleWordPath"
+      fill-rule="evenodd"
+      transform="translate(22, 0) skewX(-14)"
+      d="M58 26 H108 V42 H88 V94 H70 V42 H50 V34 Z
+         M116 26 H134 V52 H156 V26 H174 V94 H156 V67 H134 V94 H116 Z
+         M184 26 H230 L241 37 V56 L231 66 L244 94 H224 L211 68 H202 V94 H184 Z M202 41 H220 L224 45 V51 L220 55 H202 Z
+         M262 26 H300 L310 36 V84 L300 94 H262 L252 84 V36 Z M270 42 H292 L294 44 V76 L292 78 H270 L268 76 V44 Z
+         M326 26 H376 V42 H356 V94 H338 V42 H318 V34 Z
+         M390 26 H440 V42 H420 V94 H402 V42 H382 V34 Z
+         M448 26 H466 V78 H498 L492 94 H448 Z
+         M506 26 H560 V41 H524 V53 H550 V67 H524 V79 H560 V94 H506 Z"
+    />
+
+    <!-- Reusable single motorcycle directional chevron tread pair -->
+    <g id="treadPair">
+      <path d="M0 -18 L18 -18 L28 -3 L10 -3 Z"/>
+      <path d="M21 -18 L28 -18 L34 -9 L27 -9 Z" opacity="0.65"/>
+      <path d="M10 3 L28 3 L18 18 L0 18 Z"/>
+      <path d="M27 9 L34 9 L28 18 L21 18 Z" opacity="0.65"/>
+    </g>
+
+    <!-- Diagonal sportbike tyre tread lugs for logo -->
+    <g id="tyreTreadLugs" transform="translate(320, 62) rotate(-9.5)">
+      <use href="#treadPair" x="-295" opacity="0.28"/>
+      <use href="#treadPair" x="-252" opacity="0.48"/>
+      <use href="#treadPair" x="-209" opacity="0.72"/>
+      <use href="#treadPair" x="-166" opacity="0.88"/>
+      <use href="#treadPair" x="-123" opacity="0.96"/>
+      <use href="#treadPair" x="-80"  opacity="1"/>
+      <use href="#treadPair" x="-37"  opacity="1"/>
+      <use href="#treadPair" x="6"    opacity="1"/>
+      <use href="#treadPair" x="49"   opacity="0.96"/>
+      <use href="#treadPair" x="92"   opacity="0.90"/>
+      <use href="#treadPair" x="135"  opacity="0.78"/>
+      <use href="#treadPair" x="178"  opacity="0.62"/>
+      <use href="#treadPair" x="221"  opacity="0.44"/>
+      <use href="#treadPair" x="264"  opacity="0.24"/>
+    </g>
+
+    <!-- Clip mask matching the exact THROTTLE letterforms -->
+    <clipPath id="wordmarkClip">
+      <use href="#throttleWordPath"/>
+    </clipPath>
+
+    <!-- Clip for bottom perspective asphalt floor -->
+    <clipPath id="floorClip">
+      <rect x="0" y="596" width="1200" height="204"/>
+    </clipPath>
+  </defs>
+
+  <!-- 1. Night-arena sky & centerpiece radial glow -->
+  <rect x="0" y="0" width="1200" height="800" fill="url(#bgSky)"/>
+  <rect x="0" y="0" width="1200" height="800" fill="url(#centerGlow)"/>
+
+  <!-- 2. Arena searchlights sweeping from lower horizon -->
+  <polygon points="80,620 430,0 590,0 210,620" fill="url(#beamLeft)"/>
+  <polygon points="1120,620 770,0 610,0 990,620" fill="url(#beamRight)"/>
+
+  <!-- 3. Crisp 4-point twinkling night stars -->
+  <g fill="#FFFFFF">
+    <use href="#star4" transform="translate(132, 118) scale(0.95)" opacity="0.82"/>
+    <use href="#star4" transform="translate(268, 76) scale(0.55)" opacity="0.52"/>
+    <use href="#star4" transform="translate(410, 144) scale(0.65)" opacity="0.6"/>
+    <use href="#star4" transform="translate(562, 68) scale(0.85)" opacity="0.72"/>
+    <use href="#star4" transform="translate(744, 112) scale(0.6)" opacity="0.58"/>
+    <use href="#star4" transform="translate(916, 84) scale(1.0)" opacity="0.85"/>
+    <use href="#star4" transform="translate(1068, 152) scale(0.7)" opacity="0.64"/>
+    <use href="#star4" transform="translate(184, 214) scale(0.5)" opacity="0.45"/>
+    <use href="#star4" transform="translate(1022, 232) scale(0.55)" opacity="0.48"/>
+  </g>
+  <g fill="#56D4FF" opacity="0.55">
+    <circle cx="96" cy="176" r="2"/>
+    <circle cx="338" cy="108" r="1.8"/>
+    <circle cx="654" cy="92" r="2.2"/>
+    <circle cx="842" cy="166" r="1.6"/>
+    <circle cx="1116" cy="96" r="2"/>
+    <circle cx="486" cy="186" r="1.5"/>
+    <circle cx="788" cy="196" r="1.7"/>
+  </g>
+
+  <!-- 4. Distant night-arena silhouette skyline -->
+  <g fill="#040D1A" opacity="0.78">
+    <polygon points="0,596 0,536 58,536 58,512 118,512 118,548 188,548 188,496 254,496 254,540 342,540 342,522 418,522 418,554 530,554 530,532 672,532 672,554 780,554 780,518 858,518 858,544 946,544 946,494 1020,494 1020,538 1110,538 1110,514 1200,514 1200,596"/>
+  </g>
+
+  <!-- 5. Perspective neon-blue night-track floor -->
+  <rect x="0" y="596" width="1200" height="204" fill="url(#horizonGlow)"/>
+  <g clip-path="url(#floorClip)" stroke="#00AEEF" fill="none">
+    <!-- Perspective vanishing lines -->
+    <g stroke-width="1.4" opacity="0.26">
+      <line x1="600" y1="596" x2="600" y2="800"/>
+      <line x1="540" y1="596" x2="340" y2="800"/>
+      <line x1="660" y1="596" x2="860" y2="800"/>
+      <line x1="480" y1="596" x2="60" y2="800"/>
+      <line x1="720" y1="596" x2="1140" y2="800"/>
+      <line x1="420" y1="596" x2="-220" y2="800"/>
+      <line x1="780" y1="596" x2="1420" y2="800"/>
+    </g>
+    <!-- Horizontal speed ribs with foreshortened spacing -->
+    <line x1="0" y1="612" x2="1200" y2="612" stroke-width="1" opacity="0.28"/>
+    <line x1="0" y1="634" x2="1200" y2="634" stroke-width="1.2" opacity="0.24"/>
+    <line x1="0" y1="664" x2="1200" y2="664" stroke-width="1.4" opacity="0.20"/>
+    <line x1="0" y1="704" x2="1200" y2="704" stroke-width="1.6" opacity="0.16"/>
+    <line x1="0" y1="756" x2="1200" y2="756" stroke-width="1.8" opacity="0.12"/>
+  </g>
+  <!-- Glowing horizon rail -->
+  <rect x="0" y="594" width="1200" height="4" fill="url(#neonRail)"/>
+  <rect x="0" y="595" width="1200" height="2" fill="#FFFFFF" opacity="0.45"/>
+
+  <!-- 6. Full-width sweeping diagonal tyre burnout track behind centerpiece -->
+  <g transform="translate(600, 392) rotate(-9.5)">
+    <rect x="-660" y="-44" width="1320" height="88" rx="10" fill="url(#bgTyreFade)"/>
+  </g>
+
+  <!-- 7. Subtle high-speed background streaks -->
+  <g fill="#00AEEF">
+    <polygon points="0,282 178,282 168,288 0,288" opacity="0.30"/>
+    <polygon points="0,300 118,300 110,304 0,304" opacity="0.18"/>
+    <polygon points="1032,486 1200,486 1200,492 1022,492" opacity="0.30"/>
+    <polygon points="1086,504 1200,504 1200,508 1078,508" opacity="0.18"/>
+  </g>
+
+  <!-- 8. HERO CENTERPIECE: Exact THROTTLE vector emblem (scaled 1.68x, centered) -->
+  <g transform="translate(62.4, 286) scale(1.68)">
+    <!-- Sweeping dark navy speed backplate -->
+    <polygon points="58,18 614,18 590,104 34,104" fill="#06101F" opacity="0.80"/>
+
+    <!-- Background motorcycle tyre burnout track sweeping behind and past the name -->
+    <g transform="translate(320, 62) rotate(-9.5)">
+      <rect x="-310" y="-21" width="620" height="42" rx="6" fill="url(#tyreTrackFade)"/>
+    </g>
+    <g fill="#0A1E36" stroke="#00AEEF" stroke-width="1" stroke-opacity="0.52">
+      <use href="#tyreTreadLugs"/>
+    </g>
+
+    <!-- Racing speed streaks flanking left & right -->
+    <polygon points="10,44 60,44 54,50 4,50" fill="#00AEEF" opacity="0.95"/>
+    <polygon points="22,56 54,56 50,60 18,60" fill="#56D4FF" opacity="0.78"/>
+    <polygon points="582,34 630,34 624,40 576,40" fill="#00AEEF" opacity="0.95"/>
+    <polygon points="578,48 616,48 612,52 574,52" fill="#56D4FF" opacity="0.78"/>
+
+    <!-- Hard 3D motorsport drop extrusion + neon rim -->
+    <g transform="translate(5, 6)">
+      <use href="#throttleWordPath" fill="#06101F" stroke="#06101F" stroke-width="8" stroke-linejoin="miter"/>
+    </g>
+    <g transform="translate(2, 3)">
+      <use href="#throttleWordPath" fill="#00AEEF" opacity="0.90"/>
+    </g>
+
+    <!-- Heavy navy outer stroke + bold metallic white letterforms -->
+    <use href="#throttleWordPath" fill="url(#letterFill)" stroke="#06101F" stroke-width="5.5" stroke-linejoin="miter" paint-order="stroke fill"/>
+
+    <!-- Tyre tread scuff marks stamped directly ON the letters -->
+    <g clip-path="url(#wordmarkClip)">
+      <g fill="#06101F" opacity="0.54">
+        <use href="#tyreTreadLugs"/>
+      </g>
+      <g fill="none" stroke="#00AEEF" stroke-width="1.2" opacity="0.58">
+        <use href="#tyreTreadLugs"/>
+      </g>
+      <rect x="40" y="26" width="560" height="7" fill="#FFFFFF" opacity="0.54"/>
+    </g>
+
+    <!-- Tapered electric blue speed underline + double motorsport chevrons -->
+    <polygon points="74,104 574,104 568,111 68,111" fill="url(#speedBar)"/>
+    <polygon points="578,104 590,104 584,111 572,111" fill="#00AEEF"/>
+    <polygon points="595,104 603,104 597,111 589,111" fill="#56D4FF" opacity="0.88"/>
+  </g>
+
+  <!-- 9. Minimal motorsport corner framing brackets (clean 3:2 cover polish) -->
+  <g fill="none" stroke="#00AEEF" stroke-width="2.5" opacity="0.55">
+    <!-- Top-left -->
+    <polyline points="36,84 36,36 84,36"/>
+    <!-- Top-right -->
+    <polyline points="1116,36 1164,36 1164,84"/>
+    <!-- Bottom-left -->
+    <polyline points="36,716 36,764 84,764"/>
+    <!-- Bottom-right -->
+    <polyline points="1116,764 1164,764 1164,716"/>
+  </g>
+  <!-- Subtle angled corner accent ticks -->
+  <g fill="#56D4FF" opacity="0.65">
+    <polygon points="94,33 114,33 110,39 90,39"/>
+    <polygon points="1090,761 1110,761 1106,767 1086,767"/>
+  </g>
+</svg>
