@@ -43,6 +43,18 @@ export class InputController {
     return this.getGamepad() !== null;
   }
 
+  isAnyGamepadInputActive(): boolean {
+    const pad = this.getGamepad();
+    if (!pad) return false;
+    for (const button of pad.buttons) {
+      if (isGamepadButtonPressed(button)) return true;
+    }
+    for (const axis of pad.axes) {
+      if (Math.abs(axis) >= GAMEPAD.menuAxisThreshold) return true;
+    }
+    return false;
+  }
+
   readMenuActions(dtSeconds: number): GamepadAction[] {
     return this.actionTracker.poll(this.getGamepad(), dtSeconds);
   }

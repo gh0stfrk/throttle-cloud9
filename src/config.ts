@@ -100,6 +100,23 @@ export const RUN_RULES = {
   finishAutoBrake: 0.82,
 } as const;
 
+export const LEADERBOARD = {
+  maxNameLength: 10,
+  maxEntriesPerBoard: 10,
+  defaultName: 'PLAYER',
+} as const;
+
+export const ATTRACT = {
+  /** Return to Attract Mode after this many seconds without input outside an active ride. */
+  idleTimeoutSeconds: 15,
+  /** Show a subtle countdown indicator during the final seconds before idle auto-return. */
+  idleWarningSeconds: 5,
+  /** Pause after the demo rider finishes a track before cycling to the next track. */
+  demoFinishRestartSeconds: 1.8,
+  /** Fallback cycle if the demo rider loses momentum for too long. */
+  demoStuckSeconds: 3.5,
+} as const;
+
 export const SCORING = {
   pointsPerMeter: 2,
   wheelieTriggerPoints: 150,

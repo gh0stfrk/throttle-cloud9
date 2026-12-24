@@ -73,6 +73,10 @@ export class GameView {
     this.hudLayer.setGamepadConnected(connected);
   }
 
+  setHudVisible(visible: boolean): void {
+    this.hudLayer.visible = visible;
+  }
+
   get isReducedMotion(): boolean {
     return this.feedback.isReducedMotion;
   }
@@ -103,7 +107,9 @@ export class GameView {
 
     // Handle tiered game-feel feedback & visual particle bursts from simulation events
     if (events.length > 0) {
-      this.hudLayer.triggerEvents(events, width, height);
+      if (this.hudLayer.visible) {
+        this.hudLayer.triggerEvents(events, width, height);
+      }
       for (const event of events) {
         this.feedback.triggerEvent(event);
         if (event === 'shift') {

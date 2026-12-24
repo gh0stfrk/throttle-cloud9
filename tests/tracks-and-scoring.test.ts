@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LeaderboardStore, sanitizeTag, type StorageLike } from '../src/platform/leaderboard';
+import {
+  LeaderboardStore,
+  MAX_PLAYER_NAME_LENGTH,
+  normalizeTagInput,
+  sanitizeTag,
+  type StorageLike,
+} from '../src/platform/leaderboard';
 import { courseHeightAt, getNextTrackId, getTrack, TRACKS } from '../src/sim/course';
 import { NEUTRAL_INPUT, type InputState } from '../src/sim/input';
 import { computeScoreBreakdown } from '../src/sim/scoring';
@@ -254,5 +260,83 @@ describe('offline leaderboard store', () => {
     // Reload from same storage and verify persistence
     const reloaded = new LeaderboardStore(storage);
     expect(reloaded.getBestEntry('neon-sprint', 'rookie')?.score).toBe(9999);
+  });
+
+  it('supports up to 10-character names and updates duplicates only when the new score is higher', () => {
+    expect(MAX_PLAYER_NAME_LENGTH).toBe(10);
+    expect(sanitizeTag('salman_99!!')).toBe('SALMAN_99');
+    expect(sanitizeTag('superlongplayername')).toBe('SUPERLONGP');
+    expect(normalizeTagInput('   ')).toBe('');
+    expect(sanitizeTag('   ')).toBe('PLAYER');
+
+    const storage = createMemoryStorage();
+    const store = new LeaderboardStore(storage);
+
+    const first = store.addEntry({
+      tag: 'SALMAN',
+      trackId: 'neon-sprint',
+      mode: 'rookie',
+      score: 5200,
+      timeSeconds: 24.5,
+      finished: true,
+      grade: 'S',
+    });
+    expect(first.status).toBe('added');
+    expect(first.entry.tag).toBe('SALMAN');
+    expect(store.findEntryByTag('neon-sprint', 'rookie', 'salman')?.score).toBe(5200);
+    expect(store.isTagTaken('neon-sprint', 'rookie', 'salman')).toBe(true);
+    expect(store.isTagTaken('neon-sprint', 'pro', 'salman')).toBe(false);
+
+    // Reusing the same name with a LOWER score must NOT overwrite the existing entry
+    const lowerAttempt = store.addEntry({
+      tag: 'salman',
+      trackId: 'neon-sprint',
+      mode: 'rookie',
+      score: 4800,
+      timeSeconds: 26.0,
+      finished: true,
+      grade: 'A',
+    });
+    expect(lowerAttempt.status).toBe('kept');
+    expect(lowerAttempt.entry.tag).toBe('SALMAN');
+    expect(lowerAttempt.entry.score).toBe(5200);
+    expect(lowerAttempt.isNewRecord).toBe(false);
+    expect(
+      store.getEntries('neon-sprint', 'rookie').filter((e) => e.tag === 'SALMAN').length,
+    ).toBe(1);
+
+    // Reusing the same name with a HIGHER score updates the existing entry in place
+    const higherAttempt = store.addEntry({
+      tag: 'SALMAN',
+      trackId: 'neon-sprint',
+      mode: 'rookie',
+      score: 6150,
+      timeSeconds: 22.1,
+      finished: true,
+      grade: 'S',
+    });
+    expect(higherAttempt.status).toBe('updated');
+    expect(higherAttempt.entry.tag).toBe('SALMAN');
+    expect(higherAttempt.entry.score).toBe(6150);
+    expect(higherAttempt.rank).toBe(1);
+    expect(higherAttempt.isNewRecord).toBe(true);
+    expect(
+      store.getEntries('neon-sprint', 'rookie').filter((e) => e.tag === 'SALMAN').length,
+    ).toBe(1);
+
+    // Another player adding a last name / initial saves as a separate entry without overwriting SALMAN
+    const differentPlayer = store.addEntry({
+      tag: 'SALMAN K',
+      trackId: 'neon-sprint',
+      mode: 'rookie',
+      score: 4950,
+      timeSeconds: 25.4,
+      finished: true,
+      grade: 'A',
+    });
+    expect(differentPlayer.status).toBe('added');
+    expect(differentPlayer.entry.tag).toBe('SALMAN K');
+    expect(store.findEntryByTag('neon-sprint', 'rookie', 'SALMAN')?.score).toBe(6150);
+    expect(store.findEntryByTag('neon-sprint', 'rookie', 'SALMAN K')?.score).toBe(4950);
   });
 });

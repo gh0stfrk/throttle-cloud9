@@ -1,14 +1,31 @@
 import brandLogoUrl from '../assets/svg/brand-logo.svg';
+import { SPONSORS } from '../assets/manifest';
 import { getTrack, TRACKS, type TrackId } from '../sim/course';
 import type { RideMode } from '../sim/input';
 import type { SimulationSnapshot } from '../sim/sim';
 import type { GamepadAction } from '../platform/gamepad-actions';
-import type { LeaderboardEntry, LeaderboardStore } from '../platform/leaderboard';
+import {
+  isBetterRun,
+  MAX_PLAYER_NAME_LENGTH,
+  normalizeTagInput,
+  type AddEntryStatus,
+  type LeaderboardEntry,
+  type LeaderboardStore,
+} from '../platform/leaderboard';
 import { computeModalFitScale, computeUiScale, LEADERBOARD_DISPLAY_LIMIT } from './modal-layout';
 
-export type OverlayScreen = 'none' | 'tracks' | 'leaderboard' | 'results';
+export type OverlayScreen = 'none' | 'attract' | 'tracks' | 'leaderboard' | 'results';
 
 type ResultsActionId = 'save' | 'restart' | 'next' | 'tracks';
+type DuplicatePromptActionId = 'confirm' | 'rename' | 'cancel';
+
+interface DuplicateNamePromptState {
+  existingEntry: LeaderboardEntry;
+  proposedTag: string;
+  renameInput: string;
+  error: string;
+  focusedAction: DuplicatePromptActionId;
+}
 
 export interface OverlayCallbacks {
   onRestart: () => void;
@@ -16,6 +33,7 @@ export interface OverlayCallbacks {
   onNextTrack: () => void;
   onToggleMode: () => void;
   onClose: () => void;
+  onWakeFromAttract?: () => void;
   onToggleMute?: () => boolean;
   onUiCue?: (cue: 'uiNav' | 'uiConfirm' | 'uiBack' | 'uiMode') => void;
 }
@@ -23,6 +41,8 @@ export interface OverlayCallbacks {
 export class OverlayUI {
   private readonly root: HTMLDivElement;
   private readonly quickBar: HTMLDivElement;
+  private readonly attractLayer: HTMLDivElement;
+  private readonly idleBadge: HTMLDivElement;
   private readonly modalBackdrop: HTMLDivElement;
   private readonly leaderboard: LeaderboardStore;
   private readonly callbacks: OverlayCallbacks;
@@ -38,10 +58,15 @@ export class OverlayUI {
   private submittedEntryId: string | null = null;
   private submittedIsRecord = false;
   private submittedRank = -1;
-  private lastTag = 'PLY';
+  private submittedStatus: AddEntryStatus | null = null;
+  private duplicatePrompt: DuplicateNamePromptState | null = null;
+  private lastTag = '';
+  private tagError = '';
+  private idleWarningSeconds: number | null = null;
   private fitRafId: number | null = null;
   private readonly handleViewportResize = (): void => {
     this.fitQuickBar();
+    this.fitAttractLayer();
     this.fitActiveModal();
   };
 
@@ -69,12 +94,24 @@ export class OverlayUI {
       }
     });
 
+    this.attractLayer = document.createElement('div');
+    this.attractLayer.className = 'throttle-attract-layer hidden';
+    this.attractLayer.addEventListener('click', () => {
+      if (this.screen === 'attract') {
+        this.callbacks.onWakeFromAttract?.();
+      }
+    });
+
+    this.idleBadge = document.createElement('div');
+    this.idleBadge.className = 'throttle-idle-badge hidden';
+
     this.modalBackdrop = document.createElement('div');
     this.modalBackdrop.className = 'throttle-modal-backdrop hidden';
 
-    this.root.append(this.quickBar, this.modalBackdrop);
+    this.root.append(this.quickBar, this.attractLayer, this.modalBackdrop, this.idleBadge);
     parent.appendChild(this.root);
     this.fitQuickBar();
+    this.fitAttractLayer();
 
     window.addEventListener('resize', this.handleViewportResize);
     window.visualViewport?.addEventListener('resize', this.handleViewportResize);
@@ -88,6 +125,10 @@ export class OverlayUI {
     return this.screen !== 'none';
   }
 
+  isAttractOpen(): boolean {
+    return this.screen === 'attract';
+  }
+
   isTypingInInput(): boolean {
     const active = document.activeElement;
     return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
@@ -97,6 +138,21 @@ export class OverlayUI {
     if (this.gamepadConnected === connected) return;
     this.gamepadConnected = connected;
     this.renderQuickBar();
+    if (this.screen === 'attract') {
+      this.renderAttractLayer();
+    }
+  }
+
+  setIdleWarning(secondsLeft: number | null): void {
+    if (this.idleWarningSeconds === secondsLeft) return;
+    this.idleWarningSeconds = secondsLeft;
+    if (secondsLeft === null || this.screen === 'attract') {
+      this.idleBadge.classList.add('hidden');
+      this.idleBadge.textContent = '';
+    } else {
+      this.idleBadge.classList.remove('hidden');
+      this.idleBadge.textContent = `DEMO IN ${secondsLeft}S`;
+    }
   }
 
   setAudioMuted(muted: boolean): void {
@@ -113,14 +169,38 @@ export class OverlayUI {
   close(): void {
     const wasOpen = this.screen !== 'none';
     this.screen = 'none';
+    this.duplicatePrompt = null;
     if (this.fitRafId !== null) {
       cancelAnimationFrame(this.fitRafId);
       this.fitRafId = null;
     }
+    this.attractLayer.classList.add('hidden');
+    this.attractLayer.replaceChildren();
+    this.quickBar.classList.remove('hidden');
     this.modalBackdrop.classList.add('hidden');
     this.modalBackdrop.replaceChildren();
     if (wasOpen) {
       this.callbacks.onClose();
+    }
+  }
+
+  openAttract(trackId: TrackId, mode: RideMode): void {
+    this.activeTrackId = trackId;
+    this.activeMode = mode;
+    this.screen = 'attract';
+    this.setIdleWarning(null);
+    this.modalBackdrop.classList.add('hidden');
+    this.modalBackdrop.replaceChildren();
+    this.quickBar.classList.add('hidden');
+    this.attractLayer.classList.remove('hidden');
+    this.renderAttractLayer();
+  }
+
+  updateAttractTrack(trackId: TrackId, mode: RideMode): void {
+    this.activeTrackId = trackId;
+    this.activeMode = mode;
+    if (this.screen === 'attract') {
+      this.renderAttractLayer();
     }
   }
 
@@ -130,6 +210,14 @@ export class OverlayUI {
     const uiScale = computeUiScale(viewportWidth, viewportHeight);
     this.quickBar.style.transform = `scale(${uiScale.toFixed(4)})`;
     this.quickBar.dataset.uiScale = uiScale.toFixed(4);
+    this.idleBadge.style.transform = `scale(${uiScale.toFixed(4)})`;
+  }
+
+  private fitAttractLayer(): void {
+    const viewportWidth = this.root.clientWidth || window.innerWidth;
+    const viewportHeight = this.root.clientHeight || window.innerHeight;
+    const uiScale = computeUiScale(viewportWidth, viewportHeight);
+    this.attractLayer.style.setProperty('--rl-attract-scale', uiScale.toFixed(4));
   }
 
   private scheduleFitActiveModal(): void {
@@ -172,6 +260,9 @@ export class OverlayUI {
     const idx = TRACKS.findIndex((t) => t.id === currentTrackId);
     this.focusedTrackIndex = idx >= 0 ? idx : 0;
     this.screen = 'tracks';
+    this.attractLayer.classList.add('hidden');
+    this.attractLayer.replaceChildren();
+    this.quickBar.classList.remove('hidden');
     this.renderTracksModal();
   }
 
@@ -179,6 +270,9 @@ export class OverlayUI {
     this.activeTrackId = trackId;
     this.activeMode = mode;
     this.screen = 'leaderboard';
+    this.attractLayer.classList.add('hidden');
+    this.attractLayer.replaceChildren();
+    this.quickBar.classList.remove('hidden');
     this.renderLeaderboardModal();
   }
 
@@ -189,8 +283,14 @@ export class OverlayUI {
     this.submittedEntryId = null;
     this.submittedIsRecord = false;
     this.submittedRank = -1;
+    this.submittedStatus = null;
+    this.duplicatePrompt = null;
+    this.tagError = '';
     this.focusedResultsAction = 'restart';
     this.screen = 'results';
+    this.attractLayer.classList.add('hidden');
+    this.attractLayer.replaceChildren();
+    this.quickBar.classList.remove('hidden');
     this.renderResultsModal();
   }
 
@@ -300,6 +400,10 @@ export class OverlayUI {
     const snap = this.lastResultSnapshot;
     if (!snap) return false;
 
+    if (this.duplicatePrompt) {
+      return this.handleDuplicatePromptAction(action);
+    }
+
     const actions = this.getResultsActionList();
     if (!actions.includes(this.focusedResultsAction)) {
       this.focusedResultsAction = 'restart';
@@ -403,14 +507,189 @@ export class OverlayUI {
     }
   }
 
+  private renderAttractLayer(): void {
+    const track = getTrack(this.activeTrackId);
+    const best = this.leaderboard.getBestEntry(track.id, this.activeMode);
+    const recordHtml = best
+      ? `
+        <div class="rl-attract-record-label">TIME TO BEAT · ${escapeHtml(track.name)}</div>
+        <div class="rl-attract-record-main">
+          <span class="rl-attract-record-time">${best.timeSeconds.toFixed(2)}s</span>
+          <span class="rl-attract-record-sep">·</span>
+          <span class="rl-attract-record-score">${best.score.toLocaleString()} PTS</span>
+        </div>
+        <div class="rl-attract-record-holder">#1 ${escapeHtml(best.tag)}</div>
+      `
+      : `
+        <div class="rl-attract-record-label">TIME TO BEAT · ${escapeHtml(track.name)}</div>
+        <div class="rl-attract-record-main">
+          <span class="rl-attract-record-time">PAR ${track.parTimeSeconds.toFixed(1)}s</span>
+        </div>
+        <div class="rl-attract-record-holder">BE THE FIRST ON THE BOARD</div>
+      `;
+
+    const sponsorsHtml = SPONSORS.slice(0, 4).map((sponsor) => `
+      <div class="rl-attract-sponsor" style="--sponsor-accent:${escapeHtml(sponsor.accent)}">
+        <span class="rl-attract-sponsor-dot"></span>
+        <span class="rl-attract-sponsor-name">${escapeHtml(sponsor.name)}</span>
+        <span class="rl-attract-sponsor-tag">${escapeHtml(sponsor.tagline)}</span>
+      </div>
+    `).join('');
+
+    const promptSub = this.gamepadConnected
+      ? 'PRESS ANY CONTROLLER BUTTON TO RIDE'
+      : 'PRESS ANY KEY OR CLICK TO RIDE';
+
+    this.attractLayer.innerHTML = `
+      <div class="rl-attract-top">
+        <div class="rl-attract-brand">
+          <img class="rl-attract-logo" src="${brandLogoUrl}" alt="THROTTLE" />
+          <div class="rl-attract-live-pill">
+            <span class="rl-attract-live-dot"></span>
+            <span>LIVE DEMO · ${escapeHtml(track.name)}</span>
+          </div>
+        </div>
+        <div class="rl-attract-record">${recordHtml}</div>
+      </div>
+      <div class="rl-attract-bottom">
+        <button type="button" class="rl-attract-cta" data-attract-start>
+          <span class="rl-attract-cta-main">PRESS ANY BUTTON</span>
+          <span class="rl-attract-cta-sub">${promptSub}</span>
+        </button>
+        <div class="rl-attract-sponsors">${sponsorsHtml}</div>
+      </div>
+    `;
+    this.fitAttractLayer();
+  }
+
+  private handleDuplicatePromptAction(action: GamepadAction): boolean {
+    const prompt = this.duplicatePrompt;
+    if (!prompt) return false;
+
+    const actions: DuplicatePromptActionId[] = ['confirm', 'rename', 'cancel'];
+    if (action === 'navLeft' || action === 'navUp' || action === 'prevTab') {
+      const idx = actions.indexOf(prompt.focusedAction);
+      prompt.focusedAction = actions[(idx - 1 + actions.length) % actions.length];
+      this.syncDuplicatePromptFocus();
+      return true;
+    }
+    if (action === 'navRight' || action === 'navDown' || action === 'nextTab') {
+      const idx = actions.indexOf(prompt.focusedAction);
+      prompt.focusedAction = actions[(idx + 1) % actions.length];
+      this.syncDuplicatePromptFocus();
+      return true;
+    }
+    if (action === 'confirm') {
+      if (prompt.focusedAction === 'confirm') {
+        this.commitTagScore(prompt.proposedTag);
+      } else if (prompt.focusedAction === 'rename') {
+        this.submitDuplicateRename();
+      } else {
+        this.duplicatePrompt = null;
+        this.renderResultsModal();
+      }
+      return true;
+    }
+    if (action === 'back') {
+      this.duplicatePrompt = null;
+      this.renderResultsModal();
+      return true;
+    }
+    return true;
+  }
+
+  private syncDuplicatePromptFocus(): void {
+    const prompt = this.duplicatePrompt;
+    if (!prompt) return;
+    const selectors: Record<DuplicatePromptActionId, string> = {
+      confirm: '[data-dup-confirm]',
+      rename: '[data-dup-rename]',
+      cancel: '[data-dup-cancel]',
+    };
+    (Object.keys(selectors) as DuplicatePromptActionId[]).forEach((id) => {
+      const el = this.modalBackdrop.querySelector<HTMLElement>(selectors[id]);
+      el?.classList.toggle('rl-focused', id === prompt.focusedAction);
+    });
+  }
+
   private submitCurrentTag(): void {
     const snap = this.lastResultSnapshot;
     if (!snap || this.submittedEntryId) return;
     const tagInput = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-tag-input');
-    const rawTag = tagInput?.value ?? this.lastTag;
-    this.lastTag = rawTag.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'PLY';
+    const cleaned = normalizeTagInput(tagInput?.value ?? this.lastTag);
+
+    if (!cleaned) {
+      this.tagError = 'ENTER YOUR NAME';
+      this.renderResultsModal();
+      return;
+    }
+
+    const existing = this.leaderboard.findEntryByTag(snap.trackId, snap.mode, cleaned);
+    if (existing) {
+      this.tagError = '';
+      this.lastTag = cleaned;
+      this.duplicatePrompt = {
+        existingEntry: existing,
+        proposedTag: cleaned,
+        renameInput: cleaned,
+        error: '',
+        focusedAction: 'confirm',
+      };
+      this.renderResultsModal();
+      return;
+    }
+
+    this.commitTagScore(cleaned);
+  }
+
+  private submitDuplicateRename(): void {
+    const snap = this.lastResultSnapshot;
+    const prompt = this.duplicatePrompt;
+    if (!snap || !prompt || this.submittedEntryId) return;
+
+    const renameInput = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-dup-tag-input');
+    const cleaned = normalizeTagInput(renameInput?.value ?? prompt.renameInput);
+
+    if (!cleaned) {
+      prompt.renameInput = '';
+      prompt.error = 'ENTER A NAME OR ADD LAST NAME';
+      this.renderResultsModal();
+      return;
+    }
+
+    if (cleaned === prompt.proposedTag) {
+      prompt.renameInput = cleaned;
+      prompt.error = 'ADD A LAST NAME / INITIAL, OR CLICK CONFIRM ABOVE';
+      this.renderResultsModal();
+      return;
+    }
+
+    const otherExisting = this.leaderboard.findEntryByTag(snap.trackId, snap.mode, cleaned);
+    if (otherExisting) {
+      this.lastTag = cleaned;
+      this.duplicatePrompt = {
+        existingEntry: otherExisting,
+        proposedTag: cleaned,
+        renameInput: cleaned,
+        error: `"${cleaned}" ALSO EXISTS — CONFIRM ABOVE OR TRY ANOTHER NAME`,
+        focusedAction: 'confirm',
+      };
+      this.renderResultsModal();
+      return;
+    }
+
+    this.commitTagScore(cleaned);
+  }
+
+  private commitTagScore(cleanedTag: string): void {
+    const snap = this.lastResultSnapshot;
+    if (!snap || this.submittedEntryId) return;
+
+    this.tagError = '';
+    this.lastTag = cleanedTag;
+    this.duplicatePrompt = null;
     const result = this.leaderboard.addEntry({
-      tag: this.lastTag,
+      tag: cleanedTag,
       trackId: snap.trackId,
       mode: snap.mode,
       score: snap.scoreBreakdown.totalPoints,
@@ -421,6 +700,7 @@ export class OverlayUI {
     this.submittedEntryId = result.entry.id;
     this.submittedIsRecord = result.isNewRecord;
     this.submittedRank = result.rank;
+    this.submittedStatus = result.status;
     this.focusedResultsAction = 'restart';
     this.renderResultsModal();
   }
@@ -578,21 +858,29 @@ export class OverlayUI {
       ? `<span class="rl-par-delta ${parDelta <= 0 ? 'is-fast' : 'is-slow'}">${parDelta <= 0 ? '' : '+'}${parDelta.toFixed(2)}s PAR</span>`
       : `<span class="rl-par-delta is-dnf">DNF</span>`;
 
+    const savedLabel = this.submittedStatus === 'updated'
+      ? 'SCORE UPDATED'
+      : this.submittedStatus === 'kept'
+        ? 'EXISTING BEST KEPT'
+        : 'SCORE SAVED';
+
     const recordBanner = this.submittedIsRecord
       ? `<div class="rl-saved-strip is-record"><span class="rl-saved-tag">NEW TRACK RECORD</span><span class="rl-saved-rank">#1</span></div>`
       : this.submittedRank > 0
-        ? `<div class="rl-saved-strip"><span class="rl-saved-tag">SCORE SAVED</span><span class="rl-saved-rank">RANK #${this.submittedRank}</span></div>`
+        ? `<div class="rl-saved-strip"><span class="rl-saved-tag">${savedLabel}</span><span class="rl-saved-rank">RANK #${this.submittedRank}</span></div>`
         : '';
+
+    const prefillTag = this.lastTag;
 
     const submitSection = !this.submittedEntryId && qualifies
       ? `
-        <form class="rl-qualify-bar" data-tag-form>
+        <form class="rl-qualify-bar ${this.tagError ? 'has-error' : ''}" data-tag-form>
           <div class="rl-qualify-copy">
             <span class="rl-qualify-kicker">TOP ${LEADERBOARD_DISPLAY_LIMIT} QUALIFIER</span>
-            <label class="rl-qualify-sub" for="rl-tag-input">TYPE 3 INITIALS</label>
+            <label class="rl-qualify-sub ${this.tagError ? 'is-error' : ''}" for="rl-tag-input">${this.tagError ? escapeHtml(this.tagError) : `PLAYER NAME (MAX ${MAX_PLAYER_NAME_LENGTH})`}</label>
           </div>
           <div class="rl-qualify-controls">
-            <input id="rl-tag-input" class="rl-tag-input" type="text" maxlength="3" value="${escapeHtml(this.lastTag)}" autocomplete="off" spellcheck="false" />
+            <input id="rl-tag-input" class="rl-tag-input" type="text" maxlength="${MAX_PLAYER_NAME_LENGTH}" placeholder="YOUR NAME" value="${escapeHtml(prefillTag)}" autocomplete="off" spellcheck="false" />
             <button type="submit" class="rl-btn rl-btn-amber ${this.focusedResultsAction === 'save' ? 'rl-focused' : ''}" data-res-save><span>SAVE</span></button>
           </div>
         </form>
@@ -618,6 +906,10 @@ export class OverlayUI {
         <span class="rl-ledger-val ${tone ? `rl-tone-${tone}` : ''}">${escapeHtml(val)}</span>
       </div>
     `).join('');
+
+    const duplicatePopupHtml = this.duplicatePrompt
+      ? this.renderDuplicatePopupHtml(this.duplicatePrompt, snap)
+      : '';
 
     this.modalBackdrop.classList.remove('hidden');
     this.modalBackdrop.innerHTML = `
@@ -706,14 +998,46 @@ export class OverlayUI {
             </button>
           </div>
         </div>
+        ${duplicatePopupHtml}
       </div>
     `;
 
+    const dupInput = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-dup-tag-input');
     const tagInput = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-tag-input');
-    if (tagInput) {
+    if (dupInput) {
+      dupInput.focus();
+      dupInput.setSelectionRange(dupInput.value.length, dupInput.value.length);
+      dupInput.addEventListener('input', () => {
+        if (this.duplicatePrompt) {
+          this.duplicatePrompt.renameInput = dupInput.value;
+          this.duplicatePrompt.error = '';
+        }
+      });
+      dupInput.addEventListener('keydown', (event) => {
+        if (event.code === 'Escape') {
+          event.preventDefault();
+          this.duplicatePrompt = null;
+          this.renderResultsModal();
+        }
+      });
+    } else if (tagInput) {
       tagInput.focus();
       tagInput.select();
     }
+
+    this.modalBackdrop.querySelector('[data-dup-confirm]')?.addEventListener('click', () => {
+      if (this.duplicatePrompt) {
+        this.commitTagScore(this.duplicatePrompt.proposedTag);
+      }
+    });
+    this.modalBackdrop.querySelector<HTMLFormElement>('[data-dup-rename-form]')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      this.submitDuplicateRename();
+    });
+    this.modalBackdrop.querySelector('[data-dup-cancel]')?.addEventListener('click', () => {
+      this.duplicatePrompt = null;
+      this.renderResultsModal();
+    });
 
     this.modalBackdrop.querySelector<HTMLFormElement>('[data-tag-form]')?.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -732,6 +1056,90 @@ export class OverlayUI {
       this.openTracks(snap.trackId, snap.mode);
     });
     this.scheduleFitActiveModal();
+  }
+
+  private renderDuplicatePopupHtml(
+    prompt: DuplicateNamePromptState,
+    snap: SimulationSnapshot,
+  ): string {
+    const newScore = Math.max(0, Math.round(snap.scoreBreakdown.totalPoints));
+    const newTime = Math.max(0, Number(snap.finishTimeSeconds.toFixed(2)));
+    const newFinished = snap.runStatus === 'finished';
+    const existing = prompt.existingEntry;
+    const willUpdate = isBetterRun(
+      { score: newScore, timeSeconds: newTime, finished: newFinished },
+      existing,
+    );
+
+    const delta = newScore - existing.score;
+    const outcomePill = willUpdate
+      ? `<span class="rl-dup-pill is-higher">${delta > 0 ? `+${delta.toLocaleString()} PTS · WILL UPDATE` : 'FASTER TIME · WILL UPDATE'}</span>`
+      : `<span class="rl-dup-pill is-lower">LOWER SCORE · WILL KEEP BEST</span>`;
+
+    const explanation = willUpdate
+      ? `Is this you? Confirm to update <strong>${escapeHtml(prompt.proposedTag)}</strong>'s scoreboard entry to <strong>${newScore.toLocaleString()} PTS</strong>. Different player? Change your name or add a last name below so neither score is overwritten.`
+      : `Is this you? <strong>${escapeHtml(prompt.proposedTag)}</strong> already has a higher score (<strong>${existing.score.toLocaleString()} PTS</strong>), so confirming will keep it unchanged. Different player? Change your name or add a last name below to save your own score.`;
+
+    const confirmBtnText = willUpdate
+      ? `YES, UPDATE TO ${newScore.toLocaleString()} PTS`
+      : `YES, KEEP ${existing.score.toLocaleString()} PTS`;
+
+    return `
+      <div class="rl-dup-overlay" role="dialog" aria-modal="true" aria-label="Confirm duplicate player name">
+        <div class="rl-dup-dialog">
+          <div class="rl-dup-head">
+            <div>
+              <div class="rl-kicker">DUPLICATE PLAYER NAME</div>
+              <h3 class="rl-dup-title">"${escapeHtml(prompt.proposedTag)}" IS ALREADY ON THE BOARD</h3>
+            </div>
+            ${outcomePill}
+          </div>
+
+          <div class="rl-dup-compare">
+            <div class="rl-dup-card">
+              <span class="rl-dup-card-label">EXISTING SCORE</span>
+              <span class="rl-dup-card-score">${existing.score.toLocaleString()} <small>PTS</small></span>
+              <span class="rl-dup-card-time">${existing.finished ? `${existing.timeSeconds.toFixed(2)}s` : 'DNF'}</span>
+            </div>
+            <div class="rl-dup-arrow">→</div>
+            <div class="rl-dup-card ${willUpdate ? 'is-better' : 'is-lower'}">
+              <span class="rl-dup-card-label">YOUR NEW RUN</span>
+              <span class="rl-dup-card-score">${newScore.toLocaleString()} <small>PTS</small></span>
+              <span class="rl-dup-card-time">${newFinished ? `${newTime.toFixed(2)}s` : 'DNF'}</span>
+            </div>
+          </div>
+
+          <p class="rl-dup-copy">${explanation}</p>
+
+          <div class="rl-dup-confirm-row">
+            <button type="button" class="rl-btn ${willUpdate ? 'rl-btn-amber' : 'rl-btn-blue'} ${prompt.focusedAction === 'confirm' ? 'rl-focused' : ''}" data-dup-confirm>
+              <span>${confirmBtnText}</span>
+            </button>
+          </div>
+
+          <div class="rl-dup-divider"><span>OR USE A DIFFERENT NAME</span></div>
+
+          <form class="rl-dup-rename-form ${prompt.error ? 'has-error' : ''}" data-dup-rename-form>
+            <label class="rl-dup-rename-label ${prompt.error ? 'is-error' : ''}" for="rl-dup-tag-input">
+              ${prompt.error ? escapeHtml(prompt.error) : `CHANGE NAME OR ADD LAST NAME / INITIAL (MAX ${MAX_PLAYER_NAME_LENGTH})`}
+            </label>
+            <div class="rl-dup-rename-controls">
+              <input id="rl-dup-tag-input" class="rl-tag-input rl-dup-input" type="text" maxlength="${MAX_PLAYER_NAME_LENGTH}" placeholder="E.G. ALEX M" value="${escapeHtml(prompt.renameInput)}" autocomplete="off" spellcheck="false" />
+              <button type="submit" class="rl-btn rl-btn-blue ${prompt.focusedAction === 'rename' ? 'rl-focused' : ''}" data-dup-rename>
+                <span>SAVE NEW NAME</span>
+              </button>
+            </div>
+          </form>
+
+          <div class="rl-dup-footer">
+            <span class="rl-dup-hint"><kbd>D-PAD</kbd> + <kbd>A</kbd> SELECT · <kbd>B / ESC</kbd> BACK</span>
+            <button type="button" class="rl-btn rl-btn-ghost ${prompt.focusedAction === 'cancel' ? 'rl-focused' : ''}" data-dup-cancel>
+              <span>CANCEL</span><span class="rl-btn-key">B / ESC</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 }
 

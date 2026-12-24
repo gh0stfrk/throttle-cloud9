@@ -1,10 +1,12 @@
+import { LEADERBOARD } from '../config';
 import type { TrackId } from '../sim/course';
 import type { RideMode } from '../sim/input';
 import type { ScoreGrade } from '../sim/scoring';
 
 const STORAGE_KEY = 'throttle_leaderboard_v1';
 const LEGACY_STORAGE_KEY = 'redline_leaderboard_v1';
-const MAX_ENTRIES_PER_BOARD = 10;
+const MAX_ENTRIES_PER_BOARD = LEADERBOARD.maxEntriesPerBoard;
+export const MAX_PLAYER_NAME_LENGTH = LEADERBOARD.maxNameLength;
 
 export interface LeaderboardEntry {
   readonly id: string;
@@ -28,11 +30,14 @@ export interface AddEntryInput {
   readonly grade: ScoreGrade;
 }
 
+export type AddEntryStatus = 'added' | 'updated' | 'kept';
+
 export interface AddEntryResult {
   readonly entry: LeaderboardEntry;
   readonly entries: readonly LeaderboardEntry[];
   readonly rank: number; // 1-based, or -1 if outside Top 10
   readonly isNewRecord: boolean;
+  readonly status: AddEntryStatus;
 }
 
 export interface StorageLike {
@@ -45,33 +50,51 @@ type LeaderboardStoreData = Record<string, LeaderboardEntry[]>;
 
 const SEEDED_BOARDS: readonly Omit<LeaderboardEntry, 'id' | 'createdAt'>[] = [
   // NEON SPRINT - Rookie
-  { tag: 'ACE', trackId: 'neon-sprint', mode: 'rookie', score: 3680, timeSeconds: 27.4, finished: true, grade: 'S' },
-  { tag: 'VEX', trackId: 'neon-sprint', mode: 'rookie', score: 3240, timeSeconds: 30.8, finished: true, grade: 'A' },
-  { tag: 'KAI', trackId: 'neon-sprint', mode: 'rookie', score: 2890, timeSeconds: 34.2, finished: true, grade: 'B' },
-  { tag: 'JET', trackId: 'neon-sprint', mode: 'rookie', score: 2450, timeSeconds: 38.6, finished: true, grade: 'B' },
+  { tag: 'APEX_KAI', trackId: 'neon-sprint', mode: 'rookie', score: 3680, timeSeconds: 27.4, finished: true, grade: 'S' },
+  { tag: 'NEONVEX', trackId: 'neon-sprint', mode: 'rookie', score: 3240, timeSeconds: 30.8, finished: true, grade: 'A' },
+  { tag: 'TURBOJET', trackId: 'neon-sprint', mode: 'rookie', score: 2890, timeSeconds: 34.2, finished: true, grade: 'B' },
+  { tag: 'SKYLINE9', trackId: 'neon-sprint', mode: 'rookie', score: 2450, timeSeconds: 38.6, finished: true, grade: 'B' },
   // NEON SPRINT - Pro
-  { tag: 'ZED', trackId: 'neon-sprint', mode: 'pro', score: 4250, timeSeconds: 25.9, finished: true, grade: 'S' },
-  { tag: 'RAY', trackId: 'neon-sprint', mode: 'pro', score: 3720, timeSeconds: 28.5, finished: true, grade: 'A' },
-  { tag: 'KAI', trackId: 'neon-sprint', mode: 'pro', score: 3180, timeSeconds: 32.1, finished: true, grade: 'A' },
+  { tag: 'ZED_PRO', trackId: 'neon-sprint', mode: 'pro', score: 4250, timeSeconds: 25.9, finished: true, grade: 'S' },
+  { tag: 'NIGHTRAY', trackId: 'neon-sprint', mode: 'pro', score: 3720, timeSeconds: 28.5, finished: true, grade: 'A' },
+  { tag: 'APEX_KAI', trackId: 'neon-sprint', mode: 'pro', score: 3180, timeSeconds: 32.1, finished: true, grade: 'A' },
   // SKYLINE JUMP - Rookie
-  { tag: 'VEX', trackId: 'skyline-jump', mode: 'rookie', score: 4120, timeSeconds: 33.5, finished: true, grade: 'S' },
-  { tag: 'ACE', trackId: 'skyline-jump', mode: 'rookie', score: 3560, timeSeconds: 37.2, finished: true, grade: 'A' },
-  { tag: 'JET', trackId: 'skyline-jump', mode: 'rookie', score: 2980, timeSeconds: 41.4, finished: true, grade: 'B' },
+  { tag: 'NEONVEX', trackId: 'skyline-jump', mode: 'rookie', score: 4120, timeSeconds: 33.5, finished: true, grade: 'S' },
+  { tag: 'APEX_KAI', trackId: 'skyline-jump', mode: 'rookie', score: 3560, timeSeconds: 37.2, finished: true, grade: 'A' },
+  { tag: 'TURBOJET', trackId: 'skyline-jump', mode: 'rookie', score: 2980, timeSeconds: 41.4, finished: true, grade: 'B' },
   // SKYLINE JUMP - Pro
-  { tag: 'ZED', trackId: 'skyline-jump', mode: 'pro', score: 4680, timeSeconds: 31.2, finished: true, grade: 'S' },
-  { tag: 'RAY', trackId: 'skyline-jump', mode: 'pro', score: 3940, timeSeconds: 35.6, finished: true, grade: 'A' },
+  { tag: 'ZED_PRO', trackId: 'skyline-jump', mode: 'pro', score: 4680, timeSeconds: 31.2, finished: true, grade: 'S' },
+  { tag: 'NIGHTRAY', trackId: 'skyline-jump', mode: 'pro', score: 3940, timeSeconds: 35.6, finished: true, grade: 'A' },
   // APEX RIDGE - Rookie
-  { tag: 'ACE', trackId: 'apex-ridge', mode: 'rookie', score: 4380, timeSeconds: 37.8, finished: true, grade: 'S' },
-  { tag: 'KAI', trackId: 'apex-ridge', mode: 'rookie', score: 3790, timeSeconds: 41.5, finished: true, grade: 'A' },
-  { tag: 'JET', trackId: 'apex-ridge', mode: 'rookie', score: 3120, timeSeconds: 46.2, finished: true, grade: 'B' },
+  { tag: 'APEX_KAI', trackId: 'apex-ridge', mode: 'rookie', score: 4380, timeSeconds: 37.8, finished: true, grade: 'S' },
+  { tag: 'DRIFTKING', trackId: 'apex-ridge', mode: 'rookie', score: 3790, timeSeconds: 41.5, finished: true, grade: 'A' },
+  { tag: 'TURBOJET', trackId: 'apex-ridge', mode: 'rookie', score: 3120, timeSeconds: 46.2, finished: true, grade: 'B' },
   // APEX RIDGE - Pro
-  { tag: 'ZED', trackId: 'apex-ridge', mode: 'pro', score: 4950, timeSeconds: 35.4, finished: true, grade: 'S' },
-  { tag: 'VEX', trackId: 'apex-ridge', mode: 'pro', score: 4290, timeSeconds: 39.1, finished: true, grade: 'S' },
+  { tag: 'ZED_PRO', trackId: 'apex-ridge', mode: 'pro', score: 4950, timeSeconds: 35.4, finished: true, grade: 'S' },
+  { tag: 'NEONVEX', trackId: 'apex-ridge', mode: 'pro', score: 4290, timeSeconds: 39.1, finished: true, grade: 'S' },
 ];
 
+export function normalizeTagInput(raw: string): string {
+  return raw
+    .toUpperCase()
+    .replace(/[^A-Z0-9 _-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_PLAYER_NAME_LENGTH);
+}
+
 export function sanitizeTag(raw: string): string {
-  const cleaned = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
-  return cleaned.length > 0 ? cleaned.padEnd(3, 'A') : 'PLY';
+  const cleaned = normalizeTagInput(raw);
+  return cleaned.length > 0 ? cleaned : LEADERBOARD.defaultName;
+}
+
+export function isBetterRun(
+  candidate: Pick<LeaderboardEntry, 'score' | 'timeSeconds' | 'finished'>,
+  existing: Pick<LeaderboardEntry, 'score' | 'timeSeconds' | 'finished'>,
+): boolean {
+  if (candidate.finished !== existing.finished) return candidate.finished;
+  if (candidate.score !== existing.score) return candidate.score > existing.score;
+  return candidate.timeSeconds < existing.timeSeconds;
 }
 
 export function sortLeaderboardEntries(entries: readonly LeaderboardEntry[]): LeaderboardEntry[] {
@@ -122,22 +145,97 @@ export class LeaderboardStore {
     return this.qualifiesForTopN(trackId, mode, score, finished, MAX_ENTRIES_PER_BOARD);
   }
 
+  findEntryByTag(trackId: TrackId, mode: RideMode, rawTag: string): LeaderboardEntry | null {
+    const normalized = normalizeTagInput(rawTag);
+    if (!normalized) return null;
+    return this.getEntries(trackId, mode).find((entry) => entry.tag.toUpperCase() === normalized) ?? null;
+  }
+
+  isTagTaken(trackId: TrackId, mode: RideMode, rawTag: string): boolean {
+    return this.findEntryByTag(trackId, mode, rawTag) !== null;
+  }
+
+  makeUniqueTag(trackId: TrackId, mode: RideMode, rawTag: string): string {
+    const base = sanitizeTag(rawTag);
+    if (!this.isTagTaken(trackId, mode, base)) return base;
+
+    for (let suffix = 2; suffix < 1000; suffix += 1) {
+      const suffixStr = String(suffix);
+      const trimmedBase = base.slice(0, Math.max(1, MAX_PLAYER_NAME_LENGTH - suffixStr.length)).trimEnd();
+      const candidate = `${trimmedBase}${suffixStr}`;
+      if (!this.isTagTaken(trackId, mode, candidate)) {
+        return candidate;
+      }
+    }
+    return base;
+  }
+
   addEntry(input: AddEntryInput): AddEntryResult {
     const key = boardKey(input.trackId, input.mode);
     const prevTop = this.getBestEntry(input.trackId, input.mode);
+    const tag = sanitizeTag(input.tag);
+    const score = Math.max(0, Math.round(input.score));
+    const timeSeconds = Math.max(0, Number(input.timeSeconds.toFixed(2)));
+    const existing = this.data[key] ?? [];
+    const existingIndex = existing.findIndex((item) => item.tag.toUpperCase() === tag.toUpperCase());
+
+    if (existingIndex >= 0) {
+      const current = existing[existingIndex];
+      const shouldUpdate = isBetterRun(
+        { score, timeSeconds, finished: input.finished },
+        current,
+      );
+
+      if (!shouldUpdate) {
+        return {
+          entry: current,
+          entries: existing,
+          rank: existingIndex + 1,
+          isNewRecord: false,
+          status: 'kept',
+        };
+      }
+
+      const updated: LeaderboardEntry = {
+        ...current,
+        tag,
+        score,
+        timeSeconds,
+        finished: input.finished,
+        grade: input.grade,
+        createdAt: Date.now(),
+      };
+      const replaced = existing.map((item, idx) => (idx === existingIndex ? updated : item));
+      const sorted = sortLeaderboardEntries(replaced).slice(0, MAX_ENTRIES_PER_BOARD);
+      this.data[key] = sorted;
+      this.save();
+
+      const idx = sorted.findIndex((item) => item.id === updated.id);
+      const rank = idx >= 0 ? idx + 1 : -1;
+      const isNewRecord =
+        rank === 1 && (!prevTop || updated.score > prevTop.score || (updated.finished && !prevTop.finished));
+
+      return {
+        entry: updated,
+        entries: sorted,
+        rank,
+        isNewRecord,
+        status: 'updated',
+      };
+    }
+
     const entry: LeaderboardEntry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      tag: sanitizeTag(input.tag),
+      tag,
       trackId: input.trackId,
       mode: input.mode,
-      score: Math.max(0, Math.round(input.score)),
-      timeSeconds: Math.max(0, Number(input.timeSeconds.toFixed(2))),
+      score,
+      timeSeconds,
       finished: input.finished,
       grade: input.grade,
       createdAt: Date.now(),
     };
 
-    const existing = this.data[key] ?? [];
     const sorted = sortLeaderboardEntries([...existing, entry]).slice(0, MAX_ENTRIES_PER_BOARD);
     this.data[key] = sorted;
     this.save();
@@ -151,6 +249,7 @@ export class LeaderboardStore {
       entries: sorted,
       rank,
       isNewRecord,
+      status: 'added',
     };
   }
 

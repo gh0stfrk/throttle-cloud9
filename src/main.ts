@@ -7,11 +7,13 @@ import './style.css';
 import { Application } from 'pixi.js';
 import { loadGameAssets } from './assets/registry';
 import { BIKE, DISPLAY, GAME_NAME, PHYSICS } from './config';
+import { AttractController } from './platform/attract-controller';
 import { AudioEngine } from './platform/audio';
 import { InputController } from './platform/input';
 import { LeaderboardStore } from './platform/leaderboard';
 import { GameView } from './render/game-view';
 import { OverlayUI } from './render/overlay-ui';
+import { computeAttractPilotInput } from './sim/attract-pilot';
 import { courseHeightAt, TRACKS, type TrackId } from './sim/course';
 import { NEUTRAL_INPUT } from './sim/input';
 import { Simulation, type SimulationEvent } from './sim/sim';
@@ -52,6 +54,7 @@ async function startGame(): Promise<void> {
   const inputController = new InputController();
   const audio = new AudioEngine();
   const leaderboard = new LeaderboardStore();
+  const attract = new AttractController(true);
   const view = new GameView(app, simulation, assets);
 
   let resultsOpenTimer = -1;
@@ -111,18 +114,54 @@ async function startGame(): Promise<void> {
     overlay.syncContext(simulation.track.id, simulation.mode);
   };
 
+  const enterAttractMode = (): void => {
+    attract.enterAttract();
+    if (simulation.mode !== 'rookie') {
+      simulation.switchMode();
+    }
+    restartRun();
+    view.setHudVisible(false);
+    overlay.openAttract(simulation.track.id, simulation.mode);
+  };
+
+  const wakeFromAttract = (): void => {
+    if (!attract.wakeFromAttract()) return;
+    unlockAudio();
+    audio.trigger('uiConfirm');
+    restartRun();
+    view.setHudVisible(true);
+    inputController.suppressRidingButtonsUntilRelease();
+    overlay.openTracks(simulation.track.id, simulation.mode);
+  };
+
   const overlay = new OverlayUI(root, leaderboard, {
-    onRestart: restartRun,
-    onSelectTrack: selectTrack,
-    onNextTrack: nextTrack,
-    onToggleMode: toggleMode,
+    onRestart: () => {
+      attract.recordActivity();
+      restartRun();
+    },
+    onSelectTrack: (trackId) => {
+      attract.recordActivity();
+      selectTrack(trackId);
+    },
+    onNextTrack: () => {
+      attract.recordActivity();
+      nextTrack();
+    },
+    onToggleMode: () => {
+      attract.recordActivity();
+      toggleMode();
+    },
     onClose: () => {
+      attract.recordActivity();
       inputController.suppressRidingButtonsUntilRelease();
     },
+    onWakeFromAttract: wakeFromAttract,
     onToggleMute: () => audio.toggleMute(),
     onUiCue: (cue) => audio.trigger(cue),
   });
   overlay.syncContext(simulation.track.id, simulation.mode);
+  view.setHudVisible(false);
+  overlay.openAttract(simulation.track.id, simulation.mode);
 
   let debugVisible = false;
   let lastTime = 0;
@@ -141,6 +180,18 @@ async function startGame(): Promise<void> {
 
   const handleActionKeys = (event: KeyboardEvent): void => {
     if (event.repeat) return;
+    if (attract.isAttractMode) {
+      if (event.code === 'F1') {
+        event.preventDefault();
+        debugVisible = !debugVisible;
+        return;
+      }
+      event.preventDefault();
+      wakeFromAttract();
+      return;
+    }
+
+    attract.recordActivity();
     if (event.code === 'Escape' && overlay.isOpen()) {
       overlay.close();
       return;
@@ -221,7 +272,12 @@ async function startGame(): Promise<void> {
     unlockAudio();
   };
   window.addEventListener('keydown', handleActionKeys);
-  window.addEventListener('pointerdown', unlockAudio, { once: true });
+  window.addEventListener('pointerdown', () => {
+    unlockAudio();
+    if (!attract.isAttractMode) {
+      attract.recordActivity();
+    }
+  });
   window.addEventListener('gamepadconnected', unlockAudio);
 
   const frame = (timestamp: number): void => {
@@ -234,18 +290,25 @@ async function startGame(): Promise<void> {
     view.setGamepadConnected(gamepadConnected);
 
     const padActions = inputController.readMenuActions(frameDt);
-    for (const action of padActions) {
-      unlockAudio();
-      if (overlay.isOpen()) {
-        overlay.handleAction(action);
-      } else if (action === 'restart') {
-        restartRun();
-      } else if (action === 'mode') {
-        toggleMode();
-      } else if (action === 'tracks') {
-        overlay.openTracks(simulation.track.id, simulation.mode);
-      } else if (action === 'leaderboard') {
-        overlay.openLeaderboard(simulation.track.id, simulation.mode);
+    if (attract.isAttractMode) {
+      if (padActions.length > 0 || inputController.isAnyGamepadInputActive()) {
+        wakeFromAttract();
+      }
+    } else {
+      for (const action of padActions) {
+        attract.recordActivity();
+        unlockAudio();
+        if (overlay.isOpen()) {
+          overlay.handleAction(action);
+        } else if (action === 'restart') {
+          restartRun();
+        } else if (action === 'mode') {
+          toggleMode();
+        } else if (action === 'tracks') {
+          overlay.openTracks(simulation.track.id, simulation.mode);
+        } else if (action === 'leaderboard') {
+          overlay.openLeaderboard(simulation.track.id, simulation.mode);
+        }
       }
     }
 
@@ -259,21 +322,28 @@ async function startGame(): Promise<void> {
     const frameEvents: SimulationEvent[] = [];
     let steps = 0;
     while (accumulator >= PHYSICS.stepSeconds && steps < PHYSICS.maxStepsPerFrame) {
-      lastInput = overlay.isOpen() ? NEUTRAL_INPUT : inputController.readStepInput();
-      if (
-        lastInput.throttle > 0
-        || lastInput.brake > 0
-        || lastInput.lean !== 0
-        || lastInput.clutch > 0
-        || lastInput.shiftUp
-        || lastInput.shiftDown
-        || lastInput.boost
-      ) unlockAudio();
+      if (attract.isAttractMode) {
+        lastInput = computeAttractPilotInput(simulation.getSnapshot(), simulation.track);
+      } else {
+        lastInput = overlay.isOpen() ? NEUTRAL_INPUT : inputController.readStepInput();
+        if (
+          lastInput.throttle > 0
+          || lastInput.brake > 0
+          || lastInput.lean !== 0
+          || lastInput.clutch > 0
+          || lastInput.shiftUp
+          || lastInput.shiftDown
+          || lastInput.boost
+        ) {
+          attract.recordActivity();
+          unlockAudio();
+        }
+      }
       simulation.step(lastInput);
 
       // Edge-triggered boost ignition sound & haptic kick
       const boostNow = lastInput.boost && !simulation.crashed && simulation.runStatus === 'racing';
-      if (boostNow && !prevBoost) {
+      if (!attract.isAttractMode && boostNow && !prevBoost) {
         audio.trigger('boost', { pan: lastInput.lean * 0.2 });
         inputController.triggerHapticEvent('boost', {
           mode: simulation.mode,
@@ -299,6 +369,9 @@ async function startGame(): Promise<void> {
 
       for (const event of simulation.events) {
         frameEvents.push(event);
+        if (attract.isAttractMode) {
+          continue;
+        }
         if (event === 'cleanLanding') {
           cleanLandingStreak += 1;
           audio.trigger('cleanLanding', {
@@ -348,12 +421,29 @@ async function startGame(): Promise<void> {
     }
 
     const snapshot = simulation.getSnapshot();
-    if (resultsOpenTimer >= 0) {
-      resultsOpenTimer -= frameDt;
-      if (resultsOpenTimer <= 0 && !resultsShown) {
-        resultsShown = true;
-        resultsOpenTimer = -1;
-        overlay.openResults(snapshot);
+    if (attract.isAttractMode) {
+      const demo = attract.updateDemoRun(frameDt, snapshot.runStatus, snapshot.speed);
+      if (demo.shouldCycleTrack) {
+        nextTrack();
+        overlay.updateAttractTrack(simulation.track.id, simulation.mode);
+      }
+    } else {
+      if (resultsOpenTimer >= 0) {
+        resultsOpenTimer -= frameDt;
+        if (resultsOpenTimer <= 0 && !resultsShown) {
+          resultsShown = true;
+          resultsOpenTimer = -1;
+          overlay.openResults(snapshot);
+        }
+      }
+
+      const isActiveRide = !overlay.isOpen()
+        && snapshot.runStatus === 'racing'
+        && (snapshot.speed >= 0.5 || lastInput.throttle > 0 || lastInput.brake > 0 || lastInput.lean !== 0);
+      const idle = attract.updateIdle(frameDt, !isActiveRide);
+      overlay.setIdleWarning(idle.warningSecondsLeft);
+      if (idle.shouldEnterAttract) {
+        enterAttractMode();
       }
     }
 
@@ -379,7 +469,7 @@ async function startGame(): Promise<void> {
         stalled: snapshot.stalled,
         boost: lastInput.boost,
         runStatus: snapshot.runStatus,
-        modalOpen: modalPausesRide,
+        modalOpen: modalPausesRide || attract.isAttractMode,
         cleanLandingStreak,
       },
       frameDt,
@@ -396,7 +486,7 @@ async function startGame(): Promise<void> {
       stalled: snapshot.stalled,
       crashed: snapshot.crashed,
       runStatus: snapshot.runStatus,
-      paused: overlay.isOpen(),
+      paused: overlay.isOpen() || attract.isAttractMode,
       reducedMotion: view.isReducedMotion,
     });
     view.render(snapshot, debugVisible, frameDt, frameEvents);
