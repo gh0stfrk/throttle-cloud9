@@ -1,4 +1,4 @@
-import { ENGINE, GAMEPAD, RUMBLE } from '../config';
+import { GAMEPAD } from '../config';
 import type { InputState } from '../sim/input';
 import {
   applyStickDeadZone,
@@ -7,23 +7,31 @@ import {
   isGamepadButtonPressed,
   type GamepadAction,
 } from './gamepad-actions';
+import {
+  HapticsController,
+  type HapticCommand,
+  type HapticEvent,
+  type HapticEventOptions,
+  type HapticTelemetry,
+} from './haptics';
 
 interface RumbleActuator {
   playEffect(
     type: string,
     parameters: { duration: number; strongMagnitude: number; weakMagnitude: number },
   ): Promise<unknown>;
+  reset?(): Promise<unknown>;
 }
 
 export class InputController {
   private readonly keys = new Set<string>();
   private readonly actionTracker = new GamepadActionTracker();
+  private readonly haptics = new HapticsController();
   private readonly suppressedPadButtons = new Set<number>();
   private shiftUpPending = false;
   private shiftDownPending = false;
   private padShiftUpHeld = false;
   private padShiftDownHeld = false;
-  private lastRumbleAt = 0;
 
   constructor() {
     window.addEventListener('keydown', this.handleKeyDown);
@@ -105,42 +113,66 @@ export class InputController {
     return input;
   }
 
-  updateRumble(input: InputState, rpm: number, events: readonly string[]): void {
-    const pad = this.getGamepad();
-    const actuator = pad
-      ? (pad as unknown as { vibrationActuator?: RumbleActuator }).vibrationActuator
-      : undefined;
-    if (!actuator?.playEffect) return;
+  triggerHapticEvent(event: HapticEvent, options?: HapticEventOptions): void {
+    const command = this.haptics.triggerEvent(event, performance.now(), options);
+    if (command) this.sendHapticCommand(command);
+  }
 
-    const now = performance.now();
-    if (!events.length && now - this.lastRumbleAt < 90) return;
-    let duration = 80;
-    let strongMagnitude = RUMBLE.engineLowFrequency + input.throttle * 0.1;
-    let weakMagnitude = RUMBLE.engineHighFrequency * Math.min(1, rpm / ENGINE.redlineRpm) * (0.25 + input.throttle * 0.75);
-    if (events.includes('landing')) {
-      duration = RUMBLE.landingDurationMs;
-      strongMagnitude = 0.8;
-      weakMagnitude = 0.8;
-    }
-    if (events.includes('crash')) {
-      duration = RUMBLE.crashDurationMs;
-      strongMagnitude = 1;
-      weakMagnitude = 1;
-    }
-    if (input.throttle < 0.05 && rpm < 1800 && !events.length) return;
+  updateHaptics(telemetry: HapticTelemetry): void {
+    const command = this.haptics.updateContinuous(telemetry, performance.now());
+    if (command) this.sendHapticCommand(command);
+  }
 
-    this.lastRumbleAt = now;
+  stopHaptics(): void {
+    this.haptics.reset();
+    const actuator = this.getActuator();
+    if (!actuator) return;
     try {
-      void actuator.playEffect('dual-rumble', { duration, strongMagnitude, weakMagnitude }).catch(() => undefined);
+      if (actuator.reset) {
+        void actuator.reset().catch(() => undefined);
+      } else {
+        void actuator
+          .playEffect('dual-rumble', { duration: 1, strongMagnitude: 0, weakMagnitude: 0 })
+          .catch(() => undefined);
+      }
     } catch {
       // Some browser gamepad implementations expose a nonfunctional actuator.
     }
   }
 
   destroy(): void {
+    this.stopHaptics();
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.clearKeys);
+  }
+
+  private getActuator(): RumbleActuator | null {
+    const pad = this.getGamepad();
+    const actuator = pad
+      ? (pad as unknown as { vibrationActuator?: RumbleActuator }).vibrationActuator
+      : undefined;
+    return actuator?.playEffect ? actuator : null;
+  }
+
+  private sendHapticCommand(command: HapticCommand): void {
+    const actuator = this.getActuator();
+    if (!actuator) return;
+    try {
+      if (command.strongMagnitude === 0 && command.weakMagnitude === 0 && actuator.reset) {
+        void actuator.reset().catch(() => undefined);
+        return;
+      }
+      void actuator
+        .playEffect('dual-rumble', {
+          duration: command.duration,
+          strongMagnitude: command.strongMagnitude,
+          weakMagnitude: command.weakMagnitude,
+        })
+        .catch(() => undefined);
+    } catch {
+      // Some browser gamepad implementations expose a nonfunctional actuator.
+    }
   }
 
   private getGamepad(): Gamepad | null {

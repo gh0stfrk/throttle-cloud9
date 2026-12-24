@@ -175,10 +175,45 @@ export const GAME_FEEL = {
 } as const;
 
 export const RUMBLE = {
-  engineLowFrequency: 0.08,
-  engineHighFrequency: 0.35,
-  landingDurationMs: 120,
-  crashDurationMs: 300,
+  masterScale: 0.85,
+  reducedMotionScale: 0.35,
+  continuousIntervalMs: 50,
+  continuousDurationMs: 75,
+  /** Smooth exponential response rate (1/s) for continuous motor changes. */
+  smoothLambda: 14,
+  /** Whisper-light continuous ceilings so high-RPM riding stays engaging, never fatiguing. */
+  maxContinuousStrong: 0.06,
+  maxContinuousWeak: 0.11,
+  /** Warm low-to-mid RPM torque thrum that fades down at high RPM. */
+  engineLowBandStrong: 0.035,
+  proThumpLowBandStrong: 0.055,
+  /** Subtle high-frequency engine texture before the redline shift cue. */
+  engineHighBandWeak: 0.065,
+  /** Soft rhythmic shift-point whisper near redline instead of a loud continuous buzz. */
+  redlineCueStartRatio: 0.91,
+  redlinePulseHz: 11,
+  redlinePulseWeak: 0.05,
+  /** Subtle grounded tire texture, brake rotor bite, and boost shimmer. */
+  roadTextureMaxWeak: 0.025,
+  brakeBiteStrong: 0.035,
+  brakeBiteWeak: 0.045,
+  boostShimmerStrong: 0.02,
+  boostShimmerWeak: 0.035,
+  /** Airborne damping so jumps feel weightless and landings contrast cleanly. */
+  airborneScale: 0.22,
+  /** Below this magnitude, stay completely silent. */
+  silenceThreshold: 0.008,
+  /** Discrete tactile event durations (ms). */
+  shiftDurationMs: 40,
+  shiftBlockedDurationMs: 55,
+  boostDurationMs: 75,
+  stuntDurationMs: 45,
+  flipDurationMs: 85,
+  checkpointDurationMs: 40,
+  cleanLandingDurationMs: 75,
+  landingDurationMs: 95,
+  finishDurationMs: 115,
+  crashDurationMs: 190,
 } as const;
 
 export const GAMEPAD = {

@@ -69,6 +69,7 @@ async function startGame(): Promise<void> {
     simulation.restart();
     view.reset();
     audio.resetRun();
+    inputController.stopHaptics();
   };
 
   const selectTrack = (trackId: TrackId): void => {
@@ -80,6 +81,7 @@ async function startGame(): Promise<void> {
     simulation.setTrack(trackId);
     view.setTrack(simulation.track);
     audio.resetRun();
+    inputController.stopHaptics();
     overlay.syncContext(simulation.track.id, simulation.mode);
   };
 
@@ -92,6 +94,7 @@ async function startGame(): Promise<void> {
     simulation.nextTrack();
     view.setTrack(simulation.track);
     audio.resetRun();
+    inputController.stopHaptics();
     overlay.syncContext(simulation.track.id, simulation.mode);
   };
 
@@ -104,6 +107,7 @@ async function startGame(): Promise<void> {
     simulation.switchMode();
     view.reset();
     audio.resetRun();
+    inputController.stopHaptics();
     overlay.syncContext(simulation.track.id, simulation.mode);
   };
 
@@ -267,10 +271,14 @@ async function startGame(): Promise<void> {
       ) unlockAudio();
       simulation.step(lastInput);
 
-      // Edge-triggered boost ignition sound
+      // Edge-triggered boost ignition sound & haptic kick
       const boostNow = lastInput.boost && !simulation.crashed && simulation.runStatus === 'racing';
       if (boostNow && !prevBoost) {
         audio.trigger('boost', { pan: lastInput.lean * 0.2 });
+        inputController.triggerHapticEvent('boost', {
+          mode: simulation.mode,
+          reducedMotion: view.isReducedMotion,
+        });
       }
       prevBoost = boostNow;
 
@@ -280,6 +288,14 @@ async function startGame(): Promise<void> {
 
       const stepVelocity = simulation.bike.frame.getLinearVelocity();
       const impactIntensity = Math.max(0.55, Math.min(1.35, Math.hypot(stepVelocity.x, stepVelocity.y) / 14));
+      const hapticImpact = Math.max(
+        0.15,
+        Math.min(1, (Math.abs(stepVelocity.y) * 1.3 + Math.hypot(stepVelocity.x, stepVelocity.y) * 0.35) / 14),
+      );
+      const hapticBase = {
+        mode: simulation.mode,
+        reducedMotion: view.isReducedMotion,
+      };
 
       for (const event of simulation.events) {
         frameEvents.push(event);
@@ -290,35 +306,38 @@ async function startGame(): Promise<void> {
             combo: cleanLandingStreak,
             pan: lastInput.lean * 0.15,
           });
+          inputController.triggerHapticEvent('cleanLanding', { ...hapticBase, intensity: hapticImpact });
         } else if (event === 'landing') {
           cleanLandingStreak = 0;
           audio.trigger('landing', { intensity: impactIntensity, pan: lastInput.lean * 0.15 });
-          inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
+          inputController.triggerHapticEvent('landing', { ...hapticBase, intensity: hapticImpact });
         } else if (event === 'crash') {
           cleanLandingStreak = 0;
           audio.trigger('crash', { intensity: Math.max(0.85, impactIntensity) });
-          inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
+          inputController.triggerHapticEvent('crash', { ...hapticBase, intensity: hapticImpact });
         } else if (event === 'shift') {
           audio.trigger('shift', {
             shiftDirection,
             bikeStyle: simulation.mode,
             pan: lastInput.lean * 0.1,
           });
-          inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
+          inputController.triggerHapticEvent('shift', hapticBase);
         } else if (event === 'shiftBlocked') {
           audio.trigger('uiBack', { intensity: 0.75 });
+          inputController.triggerHapticEvent('shiftBlocked', hapticBase);
         } else if (event === 'wheelie' || event === 'nosie') {
           audio.trigger('wheelie', { pan: lastInput.lean * 0.12 });
+          inputController.triggerHapticEvent(event, hapticBase);
         } else if (event === 'backflip' || event === 'frontflip') {
           audio.trigger('cleanLanding', {
             intensity: 1.15,
             combo: 2,
             pan: lastInput.lean * 0.15,
           });
-          inputController.updateRumble(lastInput, simulation.engine.rpm, ['cleanLanding']);
+          inputController.triggerHapticEvent(event, hapticBase);
         } else {
           audio.trigger(event);
-          inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
+          inputController.triggerHapticEvent(event, hapticBase);
         }
         if ((event === 'finish' || event === 'timeout') && !resultsShown && resultsOpenTimer < 0) {
           resultsOpenTimer = 0.75;
@@ -365,7 +384,21 @@ async function startGame(): Promise<void> {
       },
       frameDt,
     );
-    inputController.updateRumble(lastInput, snapshot.rpm, []);
+    inputController.updateHaptics({
+      mode: snapshot.mode,
+      rpm: snapshot.rpm,
+      throttle: lastInput.throttle,
+      brake: lastInput.brake,
+      speed: snapshot.speed,
+      boost: lastInput.boost,
+      rearWheelGrounded: snapshot.rearWheelGrounded,
+      frontWheelGrounded: snapshot.frontWheelGrounded,
+      stalled: snapshot.stalled,
+      crashed: snapshot.crashed,
+      runStatus: snapshot.runStatus,
+      paused: overlay.isOpen(),
+      reducedMotion: view.isReducedMotion,
+    });
     view.render(snapshot, debugVisible, frameDt, frameEvents);
     app.renderer.render(app.stage);
     requestAnimationFrame(frame);

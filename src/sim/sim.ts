@@ -11,6 +11,7 @@ import {
   DEFAULT_TRACK_ID,
   getNextTrackId,
   getTrack,
+  sampleLoopPoints,
   type TrackDefinition,
   type TrackId,
 } from './course';
@@ -31,6 +32,18 @@ export type SimulationEvent =
   | 'timeout';
 
 export type RunStatus = 'racing' | 'finished' | 'timeout';
+
+type LoopPhase = 'entry' | 'upper' | 'exit' | 'done';
+
+interface LoopRuntime {
+  readonly centerX: number;
+  readonly baseY: number;
+  readonly radius: number;
+  phase: LoopPhase;
+  readonly entryFixtures: planck.Fixture[];
+  readonly topFixtures: planck.Fixture[];
+  readonly exitFixtures: planck.Fixture[];
+}
 
 export interface SimulationSnapshot {
   mode: RideMode;
@@ -108,6 +121,7 @@ export class Simulation {
   private checkpointsPassed = 0;
   private lastCheckpointX: number;
   private crashCount = 0;
+  private loops: LoopRuntime[] = [];
 
   constructor(mode: RideMode = 'rookie', trackId: TrackId = DEFAULT_TRACK_ID) {
     this.mode = mode;
@@ -156,8 +170,10 @@ export class Simulation {
     const position = this.bike.frame.getPosition();
     const velocity = this.bike.frame.getLinearVelocity();
     const speed = Math.hypot(velocity.x, velocity.y);
+    const inActiveLoop = this.updateLoops(position);
     const relativePitch = wrapAngle(this.bike.frame.getAngle() - courseSlopeAt(position.x, this.track.points));
     const limitRookieThrottle = this.mode === 'rookie'
+      && !inActiveLoop
       && !this.contacts.frontWheel
       && Math.abs(relativePitch) > RIDER.rookieAirLeanThresholdRad;
     const throttle = limitRookieThrottle ? Math.min(input.throttle, RIDER.rookieAirLeanThrottle) : input.throttle;
@@ -349,6 +365,114 @@ export class Simulation {
       new planck.Vec2(this.track.runoffEndX, endY + 24),
     );
     ground.createFixture(finishBarrier, { friction: 0.5, userData: 'barrier' });
+
+    // Vertical 360° loop ramps with phase-switched entry/exit collision arcs
+    this.loops = [];
+    for (const loopDef of this.track.loops ?? []) {
+      const baseY = courseHeightAt(loopDef.centerX, points);
+      const pts = sampleLoopPoints(loopDef, baseY);
+      const segments = pts.length - 1;
+      const entryFixtures: planck.Fixture[] = [];
+      const topFixtures: planck.Fixture[] = [];
+      const exitFixtures: planck.Fixture[] = [];
+
+      for (let i = 0; i < segments; i += 1) {
+        const start = pts[i];
+        const end = pts[i + 1];
+        const prev = pts[(i - 1 + segments) % segments];
+        const next = pts[(i + 2) % segments];
+        const edge = new planck.EdgeShape(new planck.Vec2(start.x, start.y), new planck.Vec2(end.x, end.y));
+        edge.setPrevVertex(new planck.Vec2(prev.x, prev.y));
+        edge.setNextVertex(new planck.Vec2(next.x, next.y));
+
+        const midPhi = ((i + 0.5) / segments) * Math.PI * 2;
+        const isExit = midPhi >= Math.PI * 1.45;
+        const fixture = ground.createFixture(edge, {
+          friction: BIKE.groundFriction,
+          userData: 'ground',
+          filterCategoryBits: 0x0001,
+          filterMaskBits: isExit ? 0x0000 : 0xffff,
+        });
+
+        if (midPhi <= Math.PI * 0.55) {
+          entryFixtures.push(fixture);
+        } else if (midPhi < Math.PI * 1.45) {
+          topFixtures.push(fixture);
+        } else {
+          exitFixtures.push(fixture);
+        }
+      }
+
+      this.loops.push({
+        centerX: loopDef.centerX,
+        baseY,
+        radius: loopDef.radius,
+        phase: 'entry',
+        entryFixtures,
+        topFixtures,
+        exitFixtures,
+      });
+    }
+  }
+
+  private updateLoops(position: { readonly x: number; readonly y: number }): boolean {
+    let inActiveLoop = false;
+    for (const loop of this.loops) {
+      const dx = position.x - loop.centerX;
+      const dy = position.y - loop.baseY;
+      const withinBounds = Math.abs(dx) <= loop.radius + 1.8 && dy >= -0.8 && dy <= loop.radius * 2 + 2.5;
+      let nextPhase: LoopPhase = loop.phase;
+
+      if (loop.phase === 'entry') {
+        if (withinBounds && dy >= loop.radius * 1.15) {
+          nextPhase = 'upper';
+        }
+      } else if (loop.phase === 'upper') {
+        if (dx < -loop.radius * 0.15 && dy < loop.radius * 1.05) {
+          nextPhase = 'exit';
+        } else if (dy < loop.radius * 0.45 && dx >= -loop.radius * 0.2) {
+          // Rider dropped back down before cresting the top; reopen clean entry
+          nextPhase = 'entry';
+        }
+      } else if (loop.phase === 'exit') {
+        if (dx > loop.radius + 2.0) {
+          nextPhase = 'done';
+        } else if (dx < -loop.radius - 2.0) {
+          nextPhase = 'entry';
+        }
+      } else if (loop.phase === 'done') {
+        if (dx < -loop.radius - 2.0) {
+          nextPhase = 'entry';
+        }
+      }
+
+      if (nextPhase !== loop.phase) {
+        loop.phase = nextPhase;
+        this.applyLoopPhase(loop);
+      }
+
+      if (
+        withinBounds
+        && (
+          loop.phase === 'upper'
+          || loop.phase === 'exit'
+          || (loop.phase === 'entry' && dx > -0.5 && dy > 0.65)
+        )
+      ) {
+        inActiveLoop = true;
+      }
+    }
+    return inActiveLoop;
+  }
+
+  private applyLoopPhase(loop: LoopRuntime): void {
+    const entrySolid = loop.phase === 'entry' || loop.phase === 'upper';
+    const topSolid = loop.phase === 'entry' || loop.phase === 'upper' || loop.phase === 'exit';
+    const exitSolid = loop.phase === 'upper' || loop.phase === 'exit';
+
+    setFixturesSolid(loop.entryFixtures, entrySolid);
+    setFixturesSolid(loop.topFixtures, topSolid);
+    setFixturesSolid(loop.exitFixtures, exitSolid);
   }
 
   private updateContactsAndSkills(): void {
@@ -505,6 +629,21 @@ export class Simulation {
     this.wasAirborne = false;
     this.crashRespawnTimer = 0;
     this.contacts = { rearWheel: false, frontWheel: false, headOrTorso: false };
+    for (const loop of this.loops) {
+      loop.phase = 'entry';
+      this.applyLoopPhase(loop);
+    }
+  }
+}
+
+function setFixturesSolid(fixtures: readonly planck.Fixture[], solid: boolean): void {
+  const filter = {
+    groupIndex: 0,
+    categoryBits: 0x0001,
+    maskBits: solid ? 0xffff : 0x0000,
+  };
+  for (const fixture of fixtures) {
+    fixture.setFilterData(filter);
   }
 }
 

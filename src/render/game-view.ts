@@ -73,6 +73,10 @@ export class GameView {
     this.hudLayer.setGamepadConnected(connected);
   }
 
+  get isReducedMotion(): boolean {
+    return this.feedback.isReducedMotion;
+  }
+
   toggleReducedMotion(): boolean {
     const next = !this.feedback.isReducedMotion;
     this.feedback.setReducedMotion(next);
@@ -235,7 +239,8 @@ export class GameView {
     landing: PredictedLanding | null,
     airClearanceMeters: number,
   ): void {
-    if (!landing || snapshot.crashed || airClearanceMeters < 1.15) {
+    const grounded = snapshot.rearWheelGrounded || snapshot.frontWheelGrounded;
+    if (!landing || grounded || snapshot.crashed || airClearanceMeters < 1.15) {
       this.landingGuide.visible = false;
       return;
     }

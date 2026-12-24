@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE_POINTS, courseHeightAt } from '../src/sim/course';
+import { COURSE_POINTS, courseHeightAt, getTrack } from '../src/sim/course';
+import { NEUTRAL_INPUT } from '../src/sim/input';
 import { Simulation } from '../src/sim/sim';
 
 interface CourseBeat {
@@ -77,5 +78,71 @@ describe('level-design course pacing and traversal metrics', () => {
     expect(finalSnap.position.x).toBeGreaterThan(45);
     expect(maxSpeed).toBeGreaterThan(10);
     expect(maxHeightAboveGround).toBeGreaterThan(0.2);
+  });
+
+  it('defines launch ramps and vertical loop ramps on APEX RIDGE with flat loop decks', () => {
+    const apex = getTrack('apex-ridge');
+    expect(apex.launchRamps?.length).toBeGreaterThanOrEqual(3);
+    expect(apex.loops?.length).toBeGreaterThanOrEqual(2);
+    for (const loop of apex.loops ?? []) {
+      const baseY = courseHeightAt(loop.centerX, apex.points);
+      expect(courseHeightAt(loop.centerX - loop.radius - 4, apex.points)).toBeCloseTo(baseY, 3);
+      expect(courseHeightAt(loop.centerX + loop.radius + 4, apex.points)).toBeCloseTo(baseY, 3);
+    }
+  });
+
+  it('launches the bike high into the air off the opening APEX RIDGE launch ramp', () => {
+    const sim = new Simulation('rookie', 'apex-ridge');
+    let maxClearance = 0;
+    let airborneSteps = 0;
+
+    for (let i = 0; i < 900; i += 1) {
+      sim.step({ ...NEUTRAL_INPUT, throttle: 1 });
+      const snap = sim.getSnapshot();
+      const groundY = courseHeightAt(snap.position.x, sim.track.points);
+      const clearance = snap.position.y - groundY;
+      if (clearance > maxClearance) maxClearance = clearance;
+      if (!snap.rearWheelGrounded && !snap.frontWheelGrounded) airborneSteps += 1;
+    }
+
+    const finalSnap = sim.getSnapshot();
+    expect(maxClearance).toBeGreaterThan(3.5);
+    expect(airborneSteps).toBeGreaterThan(40);
+    expect(finalSnap.position.x).toBeGreaterThan(70);
+  });
+
+  it('lets the bike ride smoothly through every 360° loop ramp on APEX RIDGE and exit cleanly', () => {
+    const apex = getTrack('apex-ridge');
+    for (const loop of apex.loops ?? []) {
+      const sim = new Simulation('rookie', 'apex-ridge');
+      const baseY = courseHeightAt(loop.centerX, apex.points);
+      const startX = loop.centerX - loop.radius - 14;
+      const entrySpeed = Math.sqrt(5 * 10 * loop.radius) + 6;
+
+      sim.bike.frame.setPosition({ x: startX, y: baseY + 0.56 } as never);
+      sim.bike.rearWheel.setPosition({ x: startX - 0.68, y: baseY + 0.34 } as never);
+      sim.bike.frontWheel.setPosition({ x: startX + 0.72, y: baseY + 0.34 } as never);
+      sim.bike.frame.setLinearVelocity({ x: entrySpeed, y: 0 } as never);
+      sim.bike.rearWheel.setLinearVelocity({ x: entrySpeed, y: 0 } as never);
+      sim.bike.frontWheel.setLinearVelocity({ x: entrySpeed, y: 0 } as never);
+      sim.bike.rearWheel.setAngularVelocity(-entrySpeed / 0.32);
+      sim.bike.frontWheel.setAngularVelocity(-entrySpeed / 0.32);
+
+      let maxY = baseY;
+      let sawCrash = false;
+      for (let i = 0; i < 600; i += 1) {
+        sim.step({ ...NEUTRAL_INPUT, throttle: 1 });
+        const snap = sim.getSnapshot();
+        if (snap.position.y > maxY) maxY = snap.position.y;
+        if (snap.crashed) sawCrash = true;
+        if (snap.position.x > loop.centerX + loop.radius + 10) break;
+      }
+
+      const finalSnap = sim.getSnapshot();
+      // Must crest the upper arch of the 360° loop, never crash, and exit cleanly to the right
+      expect(maxY).toBeGreaterThan(baseY + loop.radius * 1.6);
+      expect(sawCrash).toBe(false);
+      expect(finalSnap.position.x).toBeGreaterThan(loop.centerX + loop.radius + 5);
+    }
   });
 });
