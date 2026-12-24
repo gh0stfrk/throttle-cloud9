@@ -21,16 +21,22 @@ export class EngineAndEnvSynth {
   private readonly harm2Gain: GainNode;
   private readonly harm3Gain: GainNode;
 
-  // Engine tone shaping
+  // Engine tone shaping & single-cylinder thump modulator
   private readonly driveGain: GainNode;
   private readonly formantFilter: BiquadFilterNode;
   private readonly toneFilter: BiquadFilterNode;
+  private readonly thumpOsc: OscillatorNode;
+  private readonly thumpDepthGain: GainNode;
+  private readonly thumpVcaGain: GainNode;
   private readonly engineMasterGain: GainNode;
   private readonly vehiclePanner: StereoPannerNode;
 
-  // Mechanical transmission & boost
+  // Mechanical transmission, clutch basket chatter & boost
   private readonly mechOsc: OscillatorNode;
   private readonly mechGain: GainNode;
+  private readonly clutchFilter: BiquadFilterNode;
+  private readonly clutchGain: GainNode;
+  private readonly clutchFlutterOsc: OscillatorNode;
   private readonly boostOsc: OscillatorNode;
   private readonly boostFilter: BiquadFilterNode;
   private readonly boostGain: GainNode;
@@ -95,6 +101,17 @@ export class EngineAndEnvSynth {
     this.toneFilter.type = 'lowpass';
     this.toneFilter.Q.value = 1.1;
 
+    // Rhythmic single-cylinder combustion pulse VCA (flat 1.0 in Rookie mode, pulsing in Pro cafe-racer mode)
+    this.thumpVcaGain = context.createGain();
+    this.thumpVcaGain.gain.value = 1.0;
+    this.thumpOsc = context.createOscillator();
+    this.thumpOsc.type = 'sine';
+    this.thumpOsc.frequency.value = 10;
+    this.thumpDepthGain = context.createGain();
+    this.thumpDepthGain.gain.value = 0;
+    this.thumpOsc.connect(this.thumpDepthGain);
+    this.thumpDepthGain.connect(this.thumpVcaGain.gain);
+
     this.engineMasterGain = context.createGain();
     this.engineMasterGain.gain.value = 0.001;
 
@@ -106,7 +123,8 @@ export class EngineAndEnvSynth {
     this.driveGain.connect(shaper);
     shaper.connect(this.formantFilter);
     this.formantFilter.connect(this.toneFilter);
-    this.toneFilter.connect(this.engineMasterGain);
+    this.toneFilter.connect(this.thumpVcaGain);
+    this.thumpVcaGain.connect(this.engineMasterGain);
     this.engineMasterGain.connect(this.vehiclePanner);
 
     // 2. Mechanical chain/gearbox whine
@@ -121,6 +139,30 @@ export class EngineAndEnvSynth {
     this.mechOsc.connect(mechFilter);
     mechFilter.connect(this.mechGain);
     this.mechGain.connect(this.vehiclePanner);
+
+    // 2b. Continuous clutch basket / release-bearing chatter when clutch lever is pulled in
+    const clutchNoise = context.createBufferSource();
+    clutchNoise.buffer = buffers.whiteNoise;
+    clutchNoise.loop = true;
+    this.clutchFilter = context.createBiquadFilter();
+    this.clutchFilter.type = 'bandpass';
+    this.clutchFilter.frequency.value = 1550;
+    this.clutchFilter.Q.value = 6.2;
+    const clutchChatterVca = context.createGain();
+    clutchChatterVca.gain.value = 0.78;
+    this.clutchFlutterOsc = context.createOscillator();
+    this.clutchFlutterOsc.type = 'triangle';
+    this.clutchFlutterOsc.frequency.value = 34;
+    const clutchFlutterDepth = context.createGain();
+    clutchFlutterDepth.gain.value = 0.26;
+    this.clutchFlutterOsc.connect(clutchFlutterDepth);
+    clutchFlutterDepth.connect(clutchChatterVca.gain);
+    this.clutchGain = context.createGain();
+    this.clutchGain.gain.value = 0.0001;
+    clutchNoise.connect(this.clutchFilter);
+    this.clutchFilter.connect(clutchChatterVca);
+    clutchChatterVca.connect(this.clutchGain);
+    this.clutchGain.connect(this.vehiclePanner);
 
     // 3. Boost afterburner turbine (noise + harmonic whistle)
     const boostNoise = context.createBufferSource();
@@ -209,7 +251,10 @@ export class EngineAndEnvSynth {
     this.fundOsc.start(now);
     this.harm2Osc.start(now);
     this.harm3Osc.start(now);
+    this.thumpOsc.start(now);
     this.mechOsc.start(now);
+    this.clutchFlutterOsc.start(now);
+    clutchNoise.start(now);
     this.boostOsc.start(now);
     boostNoise.start(now);
     tireNoise.start(now);
@@ -237,11 +282,27 @@ export class EngineAndEnvSynth {
 
     this.driveGain.gain.setTargetAtTime(0.45 + engine.driveAmount * 0.75, now, smooth);
     this.formantFilter.frequency.setTargetAtTime(engine.formantHz, now, smooth);
+    this.formantFilter.Q.setTargetAtTime(engine.engineStyle === 'pro' ? 3.2 : 2.6, now, smooth);
+    this.formantFilter.gain.setTargetAtTime(engine.engineStyle === 'pro' ? 8.0 : 6.5, now, smooth);
     this.toneFilter.frequency.setTargetAtTime(engine.filterCutoffHz, now, fast);
+
+    if (engine.thumpDepth > 0.001) {
+      this.thumpOsc.frequency.setTargetAtTime(Math.max(4, engine.thumpRateHz), now, fast);
+      this.thumpDepthGain.gain.setTargetAtTime(engine.thumpDepth, now, smooth);
+      this.thumpVcaGain.gain.setTargetAtTime(1 - engine.thumpDepth * 0.35, now, smooth);
+    } else {
+      this.thumpDepthGain.gain.setTargetAtTime(0, now, smooth);
+      this.thumpVcaGain.gain.setTargetAtTime(1.0, now, smooth);
+    }
+
     this.engineMasterGain.gain.setTargetAtTime(engine.masterEngineGain, now, engine.limiterActive ? 0.01 : 0.035);
 
     this.mechOsc.frequency.setTargetAtTime(engine.mechanicalWhineHz, now, smooth);
     this.mechGain.gain.setTargetAtTime(engine.mechanicalWhineGain, now, smooth);
+
+    this.clutchFilter.frequency.setTargetAtTime(engine.clutchChatterHz, now, fast);
+    this.clutchFlutterOsc.frequency.setTargetAtTime(28 + (engine.clutchChatterHz - 1280) * 0.025, now, smooth);
+    this.clutchGain.gain.setTargetAtTime(engine.clutchChatterGain, now, 0.025);
 
     this.boostOsc.frequency.setTargetAtTime(engine.boostPitchHz, now, fast);
     this.boostFilter.frequency.setTargetAtTime(engine.boostPitchHz * 1.4, now, fast);

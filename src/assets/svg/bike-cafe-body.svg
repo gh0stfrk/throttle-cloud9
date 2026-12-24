@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" width="320" height="160">
+  <defs>
+    <linearGradient id="cafeTankWhite" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="68%" stop-color="#E7F3FC"/>
+      <stop offset="100%" stop-color="#BED7EE"/>
+    </linearGradient>
+    <linearGradient id="cafeBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38D4FF"/>
+      <stop offset="52%" stop-color="#00AEEF"/>
+      <stop offset="100%" stop-color="#006FA6"/>
+    </linearGradient>
+    <linearGradient id="cafeEngine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#274063"/>
+      <stop offset="55%" stop-color="#13243B"/>
+      <stop offset="100%" stop-color="#081222"/>
+    </linearGradient>
+    <linearGradient id="cafeChrome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E8F4FF"/>
+      <stop offset="48%" stop-color="#89AACB"/>
+      <stop offset="100%" stop-color="#344F70"/>
+    </linearGradient>
+    <linearGradient id="cafeExhaust" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4A6484"/>
+      <stop offset="40%" stop-color="#1E314A"/>
+      <stop offset="100%" stop-color="#0E1B2E"/>
+    </linearGradient>
+    <linearGradient id="cafeSeat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#243956"/>
+      <stop offset="100%" stop-color="#0A1526"/>
+    </linearGradient>
+    <radialGradient id="lampGlow" cx="65%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#8CE8FF"/>
+      <stop offset="100%" stop-color="#00AEEF"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Rear bobbed fender -->
+  <path d="M 48 86 C 54 72, 70 66, 86 68 L 84 76 C 72 75, 61 80, 56 91 Z" fill="#13243B" stroke="#06101F" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <!-- Tubular steel double-cradle frame -->
+  <g fill="none" stroke="#1B304D" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 238 56 L 216 116 L 142 126 L 128 118"/>
+    <path d="M 236 58 L 144 74 L 129 118"/>
+    <path d="M 144 74 L 68 72"/>
+  </g>
+  <g fill="none" stroke="#4D6E96" stroke-width="1.6" stroke-linecap="round" opacity="0.65">
+    <path d="M 237 56 L 215 115 L 143 125"/>
+    <path d="M 144 73 L 70 71"/>
+  </g>
+
+  <!-- Exposed air-cooled single-cylinder engine (Hunter 350 signature) -->
+  <!-- Cylinder barrel & head -->
+  <path d="M 168 74 L 208 70 L 214 104 L 164 108 Z" fill="url(#cafeEngine)" stroke="#06101F" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Crisp horizontal cooling fins -->
+  <g stroke="#9CC3E6" stroke-width="2" stroke-linecap="round">
+    <line x1="168" y1="78" x2="208" y2="75"/>
+    <line x1="167" y1="83" x2="210" y2="80"/>
+    <line x1="166" y1="88" x2="211" y2="85"/>
+    <line x1="166" y1="93" x2="212" y2="90"/>
+    <line x1="165" y1="98" x2="213" y2="95"/>
+    <line x1="165" y1="103" x2="212" y2="100"/>
+  </g>
+  <!-- Cylinder head silver top cap & spark plug boot -->
+  <path d="M 171 69 L 205 66 L 207 73 L 169 76 Z" fill="url(#cafeChrome)" stroke="#06101F" stroke-width="2"/>
+  <path d="M 192 67 L 195 61 L 201 62" fill="none" stroke="#00AEEF" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- Crankcase & round brushed clutch cover -->
+  <path d="M 150 105 L 212 102 L 210 128 L 146 128 Z" fill="url(#cafeEngine)" stroke="#06101F" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="176" cy="117" r="15" fill="#182C46" stroke="#06101F" stroke-width="2.5"/>
+  <circle cx="176" cy="117" r="11" fill="none" stroke="#7DA5CC" stroke-width="1.8"/>
+  <circle cx="176" cy="117" r="5" fill="#0B192E" stroke="#00AEEF" stroke-width="1.5"/>
+
+  <!-- Sweeping header pipe & stubby upswept megaphone exhaust -->
+  <path d="M 206 86 C 224 88, 228 112, 212 126 C 200 134, 158 134, 122 126 L 124 118 C 158 126, 196 126, 206 120 C 218 111, 216 95, 204 93 Z" fill="url(#cafeChrome)" stroke="#06101F" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Stubby megaphone muffler -->
+  <path d="M 46 101 L 126 116 L 122 128 L 42 117 Z" fill="url(#cafeExhaust)" stroke="#06101F" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- Exhaust tip ring & heat shield -->
+  <path d="M 41 101 L 49 102 L 45 118 L 38 116 Z" fill="#06101F"/>
+  <line x1="45" y1="103" x2="42" y2="115" stroke="#00AEEF" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M 68 108 L 114 117 L 112 122 L 66 113 Z" fill="url(#cafeChrome)" opacity="0.8"/>
+
+  <!-- Retro triangular side panel beneath seat -->
+  <path d="M 104 75 L 148 75 L 144 106 L 100 100 Z" fill="#0D1C32" stroke="#06101F" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M 109 82 L 142 82 L 140 89 L 107 89 Z" fill="url(#cafeBlue)"/>
+  <line x1="108" y1="95" x2="138" y2="97" stroke="#56D4FF" stroke-width="1.5" opacity="0.7"/>
+
+  <!-- Twin rear coil-over shock absorber with electric-blue spring -->
+  <g>
+    <line x1="88" y1="76" x2="116" y2="118" stroke="#9BB6D4" stroke-width="4" stroke-linecap="round"/>
+    <path d="M 90 83 L 100 79 L 95 90 L 105 86 L 100 97 L 110 93 L 105 104 L 115 100 L 110 111" fill="none" stroke="#00AEEF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="88" cy="76" r="3.5" fill="#06101F" stroke="#FFFFFF" stroke-width="1.3"/>
+  </g>
+
+  <!-- Flat stitched cafe-racer / roadster seat & bobbed tail loop -->
+  <path d="M 64 62 C 74 58, 122 59, 148 63 L 146 77 L 64 74 Z" fill="url(#cafeSeat)" stroke="#06101F" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- Ribbed tuck-and-roll stitch lines -->
+  <g stroke="#39577E" stroke-width="1.6" stroke-linecap="round">
+    <line x1="78" y1="61" x2="77" y2="73"/>
+    <line x1="90" y1="61" x2="89" y2="74"/>
+    <line x1="102" y1="61" x2="101" y2="74"/>
+    <line x1="114" y1="61" x2="113" y2="75"/>
+    <line x1="126" y1="62" x2="125" y2="75"/>
+    <line x1="138" y1="63" x2="137" y2="76"/>
+  </g>
+  <!-- Electric-blue seat seam piping -->
+  <path d="M 65 73 L 145 76" fill="none" stroke="#00AEEF" stroke-width="2" stroke-linecap="round"/>
+  <!-- Compact cafe tail grab-rail & round LED taillight -->
+  <path d="M 54 69 C 54 63, 62 62, 66 64 L 66 74 L 56 74 Z" fill="#0B192E" stroke="#06101F" stroke-width="2"/>
+  <circle cx="55" cy="70" r="3.8" fill="#00AEEF" stroke="#FFFFFF" stroke-width="1.3"/>
+
+  <!-- Iconic Hunter 350 sculpted teardrop fuel tank -->
+  <path d="M 138 69 C 142 48, 168 34, 204 35 C 224 36, 238 47, 236 63 C 234 73, 214 77, 186 76 C 164 75, 146 76, 138 69 Z" fill="url(#cafeTankWhite)" stroke="#06101F" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Electric-blue two-tone upper racing stripe along teardrop tank -->
+  <path d="M 145 61 C 154 45, 178 38, 207 39 C 221 40, 231 46, 233 55 C 218 49, 190 48, 145 61 Z" fill="url(#cafeBlue)"/>
+  <!-- Thin crisp ice-blue highlight pinstripe -->
+  <path d="M 148 63 C 168 54, 196 51, 231 58" fill="none" stroke="#00AEEF" stroke-width="2" stroke-linecap="round"/>
+  <!-- Sculpted dark knee recess at rear of tank -->
+  <path d="M 144 68 C 149 62, 160 60, 170 63 L 166 73 C 156 73, 148 72, 144 68 Z" fill="#0B192E" stroke="#06101F" stroke-width="1.5"/>
+  <!-- Brushed chrome Monza fuel filler cap -->
+  <rect x="193" y="31" width="16" height="5" rx="2.5" fill="url(#cafeChrome)" stroke="#06101F" stroke-width="1.8"/>
+
+  <!-- Bold sporty "9" on the fuel tank (vector path for OS-independent rendering) -->
+  <g transform="translate(195, 58) skewX(-10)">
+    <!-- Subtle electric-blue shadow accent -->
+    <path d="M -8 -9 L 6 -9 C 10 -9, 11 -6, 11 -2 L 8 9 C 7 12, 4 13, 0 13 L -9 13 L -8 8 L 0 8 C 2 8, 3 7, 3 5 L 4 2 L -6 2 C -10 2, -12 0, -11 -4 L -10 -6 C -10 -8, -9 -9, -8 -9 Z M -4 -4 L -5 -2 L 4 -2 L 5 -4 Z" fill="#00AEEF" transform="translate(2, 1.5)"/>
+    <!-- Crisp navy-black bold 9 with white rim -->
+    <path d="M -8 -9 L 6 -9 C 10 -9, 11 -6, 11 -2 L 8 9 C 7 12, 4 13, 0 13 L -9 13 L -8 8 L 0 8 C 2 8, 3 7, 3 5 L 4 2 L -6 2 C -10 2, -12 0, -11 -4 L -10 -6 C -10 -8, -9 -9, -8 -9 Z M -4 -4 L -5 -2 L 4 -2 L 5 -4 Z" fill="#06101F" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round" fill-rule="evenodd"/>
+  </g>
+
+  <!-- Steering head, cafe clip-on bar, offset gauge pod & bar-end mirror -->
+  <path d="M 232 45 L 246 47 L 242 64 L 228 61 Z" fill="#182C46" stroke="#06101F" stroke-width="2.2"/>
+  <!-- Offset retro round speedometer pod -->
+  <circle cx="245" cy="40" r="6.5" fill="#0B192E" stroke="#9BB6D4" stroke-width="2"/>
+  <path d="M 242 38 A 4 4 0 0 1 249 40" fill="none" stroke="#00AEEF" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Cafe bar & grip -->
+  <line x1="238" y1="47" x2="223" y2="50" stroke="#9BB6D4" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="222" cy="50" r="4.2" fill="#06101F" stroke="#00AEEF" stroke-width="1.6"/>
+  <!-- Classic round bar-end mirror -->
+  <line x1="222" y1="46" x2="224" y2="37" stroke="#9BB6D4" stroke-width="1.8"/>
+  <circle cx="224" cy="34" r="4.5" fill="#0B192E" stroke="#E8F4FF" stroke-width="1.6"/>
+
+  <!-- Compact smoked cafe flyscreen above round headlamp -->
+  <path d="M 249 44 C 254 32, 265 30, 273 36 L 269 47 L 249 48 Z" fill="#0B2340" stroke="#06101F" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M 253 38 C 258 33, 266 33, 271 37" fill="none" stroke="#00AEEF" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- Classic round retro headlamp with LED halo -->
+  <path d="M 250 47 L 266 44 C 274 44, 278 50, 278 57 C 278 64, 274 70, 266 70 L 250 67 Z" fill="#13243B" stroke="#06101F" stroke-width="2.5" stroke-linejoin="round"/>
+  <ellipse cx="272" cy="57" rx="5.5" ry="11.5" fill="url(#lampGlow)" stroke="#E8F4FF" stroke-width="2"/>
+  <ellipse cx="273" cy="57" rx="2.5" ry="7.5" fill="#FFFFFF"/>
+
+  <!-- Mid-set rider footpeg & brake pedal -->
+  <circle cx="148" cy="123" r="4.5" fill="#9BB6D4" stroke="#06101F" stroke-width="2"/>
+  <line x1="148" y1="123" x2="162" y2="127" stroke="#9BB6D4" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

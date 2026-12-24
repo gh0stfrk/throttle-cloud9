@@ -299,7 +299,11 @@ async function startGame(): Promise<void> {
           audio.trigger('crash', { intensity: Math.max(0.85, impactIntensity) });
           inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
         } else if (event === 'shift') {
-          audio.trigger('shift', { shiftDirection, pan: lastInput.lean * 0.1 });
+          audio.trigger('shift', {
+            shiftDirection,
+            bikeStyle: simulation.mode,
+            pan: lastInput.lean * 0.1,
+          });
           inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
         } else if (event === 'wheelie') {
           audio.trigger('wheelie', { pan: lastInput.lean * 0.12 });
@@ -331,6 +335,7 @@ async function startGame(): Promise<void> {
 
     audio.update(
       {
+        mode: snapshot.mode,
         rpm: snapshot.rpm,
         throttle: lastInput.throttle,
         brake: lastInput.brake,

@@ -1,17 +1,43 @@
 import { AnimatedSprite, Container, Graphics, Sprite, TilingSprite, type Ticker } from 'pixi.js';
 import type { GameAssets } from '../assets/registry';
 import { DISPLAY, ENGINE } from '../config';
+import type { RideMode } from '../sim/input';
 import type { SimulationSnapshot } from '../sim/sim';
 
 // Local chassis anchor points for suspension linkage and rider seating (in meters, relative to chassis center)
 const REAR_SWINGARM_PIVOT = { x: -0.18, y: -0.12 };
 const FRONT_FORK_PIVOT = { x: 0.48, y: 0.24 };
-const RIDER_SEAT_BASE = { x: -0.05, y: 0.22 };
-const RIDER_BASE_LEAN_RAD = -0.08;
+
+interface BikeVisualProfile {
+  readonly seatBase: { readonly x: number; readonly y: number };
+  readonly baseLeanRad: number;
+  readonly flamePos: { readonly x: number; readonly y: number };
+  readonly headlightOffset: { readonly x: number; readonly y: number };
+  readonly showFairingDoodles: boolean;
+}
+
+const BIKE_VISUAL_PROFILES: Record<RideMode, BikeVisualProfile> = {
+  rookie: {
+    seatBase: { x: -0.05, y: 0.22 },
+    baseLeanRad: -0.08,
+    flamePos: { x: -0.74, y: 0.01 },
+    headlightOffset: { x: 0, y: 0 },
+    showFairingDoodles: true,
+  },
+  pro: {
+    // Cafe racer (roadster) posture: slightly more upright on the flat ribbed seat, aligned with low megaphone & round lamp
+    seatBase: { x: -0.08, y: 0.24 },
+    baseLeanRad: -0.03,
+    flamePos: { x: -0.68, y: -0.06 },
+    headlightOffset: { x: -0.02, y: 0.06 },
+    showFairingDoodles: false,
+  },
+};
 
 export class BikeRig {
   readonly container = new Container();
 
+  private readonly assets: GameAssets;
   private readonly rearWheelGroup = new Container();
   private readonly frontWheelGroup = new Container();
   private readonly rearWheelSprite: Sprite;
@@ -36,8 +62,10 @@ export class BikeRig {
   private riderBob = 0;
   private riderTuck = 0;
   private lastRearDist = 0.52;
+  private currentMode: RideMode | null = null;
 
   constructor(assets: GameAssets) {
+    this.assets = assets;
     this.rearWheelSprite = assets.createWorldSprite('bikeWheel');
     this.frontWheelSprite = assets.createWorldSprite('bikeWheel');
     this.rearSpeedBlur = this.createSpeedBlurRing();
@@ -87,8 +115,11 @@ export class BikeRig {
       .fill(0xffffff);
     this.doodleOverlay.mask = this.doodleMask;
 
-    this.riderSprite.position.set(RIDER_SEAT_BASE.x, RIDER_SEAT_BASE.y);
-    this.riderSprite.rotation = RIDER_BASE_LEAN_RAD;
+    this.riderSprite.position.set(
+      BIKE_VISUAL_PROFILES.rookie.seatBase.x,
+      BIKE_VISUAL_PROFILES.rookie.seatBase.y,
+    );
+    this.riderSprite.rotation = BIKE_VISUAL_PROFILES.rookie.baseLeanRad;
 
     this.visualPivot.addChild(
       this.headlightCone,
@@ -108,6 +139,27 @@ export class BikeRig {
       this.forkSprite,
       this.chassisGroup,
     );
+
+    this.applyModeVisuals('rookie');
+  }
+
+  private applyModeVisuals(mode: RideMode): void {
+    if (this.currentMode === mode) return;
+    this.currentMode = mode;
+
+    const isPro = mode === 'pro';
+    const profile = BIKE_VISUAL_PROFILES[mode];
+
+    this.bodySprite.texture = this.assets.getTexture(isPro ? 'bikeCafeBody' : 'bikeBody');
+    const wheelTex = this.assets.getTexture(isPro ? 'bikeCafeWheel' : 'bikeWheel');
+    this.rearWheelSprite.texture = wheelTex;
+    this.frontWheelSprite.texture = wheelTex;
+    this.forkSprite.texture = this.assets.getTexture(isPro ? 'bikeCafeFork' : 'bikeFork');
+    this.swingarmSprite.texture = this.assets.getTexture(isPro ? 'bikeCafeSwingarm' : 'bikeSwingarm');
+
+    this.doodleOverlay.visible = profile.showFairingDoodles;
+    this.flameSprite.position.set(profile.flamePos.x, profile.flamePos.y);
+    this.headlightCone.position.set(profile.headlightOffset.x, profile.headlightOffset.y);
   }
 
   triggerBackfire(): void {
@@ -123,6 +175,9 @@ export class BikeRig {
     squashX = 1,
     squashY = 1,
   ): void {
+    this.applyModeVisuals(snapshot.mode);
+    const profile = BIKE_VISUAL_PROFILES[snapshot.mode];
+
     this.animTime += dtSeconds;
     if (this.backfireTimer > 0) {
       this.backfireTimer = Math.max(0, this.backfireTimer - dtSeconds);
@@ -168,17 +223,19 @@ export class BikeRig {
     const idleBreath = Math.sin(this.animTime * 2.6) * 0.009 * (1 - this.riderTuck);
     const clampedLean = Math.max(-0.6, Math.min(0.6, snapshot.lean));
     this.riderSprite.position.set(
-      RIDER_SEAT_BASE.x + clampedLean * 0.07 + this.riderTuck * 0.04,
-      RIDER_SEAT_BASE.y - this.riderTuck * 0.045 + idleBreath - this.riderBob * 0.6,
+      profile.seatBase.x + clampedLean * 0.07 + this.riderTuck * 0.04,
+      profile.seatBase.y - this.riderTuck * 0.045 + idleBreath - this.riderBob * 0.6,
     );
-    this.riderSprite.rotation = RIDER_BASE_LEAN_RAD - clampedLean * 0.18 - this.riderTuck * 0.12;
+    this.riderSprite.rotation = profile.baseLeanRad - clampedLean * 0.18 - this.riderTuck * 0.12;
 
-    // Slowly drift the hand-drawn fairing doodles
-    this.doodleScrollX += dtSeconds * (14 + snapshot.speed * 1.6);
-    this.doodleOverlay.tilePosition.set(
-      -this.doodleScrollX,
-      Math.sin(this.doodleScrollX * 0.025) * 9,
-    );
+    // Slowly drift the hand-drawn fairing doodles (sportbike only)
+    if (profile.showFairingDoodles) {
+      this.doodleScrollX += dtSeconds * (14 + snapshot.speed * 1.6);
+      this.doodleOverlay.tilePosition.set(
+        -this.doodleScrollX,
+        Math.sin(this.doodleScrollX * 0.025) * 9,
+      );
+    }
 
     // Multi-frame animated exhaust flame + shift backfire pop
     const flameRpmNorm = Math.max(0, (snapshot.rpm - 4800) / (ENGINE.redlineRpm - 4800));

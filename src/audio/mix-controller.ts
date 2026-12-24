@@ -1,4 +1,5 @@
 import { AUDIO, ENGINE } from '../config';
+import type { RideMode } from '../sim/input';
 import {
   AUDIO_BUSES,
   CUE_SPECS,
@@ -8,6 +9,7 @@ import {
 } from './sound-spec';
 
 export interface AudioTelemetry {
+  readonly mode?: RideMode;
   readonly rpm: number;
   readonly throttle: number;
   readonly brake: number;
@@ -28,6 +30,7 @@ export interface AudioTelemetry {
 }
 
 export interface EngineSynthParams {
+  readonly engineStyle: RideMode;
   readonly firingHz: number;
   readonly subGain: number;
   readonly fundamentalGain: number;
@@ -36,14 +39,20 @@ export interface EngineSynthParams {
   readonly filterCutoffHz: number;
   readonly formantHz: number;
   readonly driveAmount: number;
+  readonly thumpRateHz: number;
+  readonly thumpDepth: number;
   readonly limiterActive: boolean;
   readonly limiterStutterGain: number;
   readonly mechanicalWhineHz: number;
   readonly mechanicalWhineGain: number;
+  readonly clutchChatterHz: number;
+  readonly clutchChatterGain: number;
   readonly boostGain: number;
   readonly boostPitchHz: number;
   readonly masterEngineGain: number;
   readonly triggerDecelPop: boolean;
+  readonly triggerClutchCue: 'pull' | 'release' | null;
+  readonly clutchIntensity: number;
 }
 
 export interface EnvironmentAudioParams {
@@ -243,6 +252,8 @@ export class MixController {
   private timeSeconds = 0;
   private prevThrottle = 0;
   private decelPopCooldown = 0;
+  private prevMode: RideMode | null = null;
+  private clutchPulled = false;
   private smoothIntensity = 0.15;
   private smoothModalBlend = 0;
   private smoothPan = 0;
@@ -280,6 +291,8 @@ export class MixController {
     this.ducks.length = 0;
     this.prevThrottle = 0;
     this.decelPopCooldown = 0;
+    this.prevMode = null;
+    this.clutchPulled = false;
     this.smoothIntensity = 0.15;
     this.smoothPan = 0;
   }
@@ -367,38 +380,94 @@ export class MixController {
 
     const vehicleModalCutoffHz = 18000 - (18000 - 680) * this.smoothModalBlend;
 
-    // 3. Multi-harmonic motorcycle powertrain synthesis parameters
+    // 3. Multi-harmonic motorcycle powertrain synthesis parameters (mode-aware)
+    const engineStyle: RideMode = telemetry.mode ?? 'rookie';
+    const isPro = engineStyle === 'pro';
     const rpmNorm = clamp(telemetry.rpm / ENGINE.limiterCutRpm, 0, 1);
     const throttle = clamp(telemetry.throttle, 0, 1);
     const gearNorm = clamp((telemetry.gear - 1) / 5, 0, 1);
+    const clutchEngagement = clamp(telemetry.clutch, 0, 1);
+    const clutchDisengaged = 1 - clutchEngagement;
 
-    // Non-linear sportbike firing pitch curve: meaty low-end growl + screaming top-end
-    const firingHz = AUDIO.engineBaseHz + Math.pow(rpmNorm, 1.12) * AUDIO.engineMaxHz;
-    const loadFactor = 0.3 + throttle * 0.7;
+    // Track manual clutch pull/release edges in Pro mode with hysteresis so switching modes never misfires
+    let triggerClutchCue: 'pull' | 'release' | null = null;
+    let clutchIntensity = 1.0;
+    if (this.prevMode !== engineStyle) {
+      this.prevMode = engineStyle;
+      this.clutchPulled = isPro && clutchEngagement < 0.45;
+    } else if (isPro && !telemetry.modalOpen) {
+      if (!this.clutchPulled && clutchEngagement < 0.45) {
+        this.clutchPulled = true;
+        triggerClutchCue = 'pull';
+        clutchIntensity = clamp(0.75 + rpmNorm * 0.35 + throttle * 0.2, 0.7, 1.3);
+      } else if (this.clutchPulled && clutchEngagement > 0.55) {
+        this.clutchPulled = false;
+        triggerClutchCue = 'release';
+        // Dropping the clutch at higher RPM/throttle produces a stronger mechanical driveline bite
+        clutchIntensity = clamp(0.72 + rpmNorm * 0.45 + throttle * 0.28, 0.7, 1.4);
+      }
+    } else if (!isPro) {
+      this.clutchPulled = false;
+    }
 
-    const subGain = (0.34 - rpmNorm * 0.14) * (0.65 + throttle * 0.35);
-    const fundamentalGain = 0.36 + loadFactor * 0.24;
-    const harmonic2Gain = (0.14 + rpmNorm * 0.32) * loadFactor;
-    const harmonic3Gain = clamp((rpmNorm - 0.38) / 0.62, 0, 1) * (0.28 + throttle * 0.18);
+    // Pulling the clutch unloads the engine so it sounds freer and less lugged
+    const effectiveLoad = (0.3 + throttle * 0.7) * (1 - (isPro ? clutchDisengaged * 0.32 : 0));
 
-    const filterCutoffHz = AUDIO.engineFilterClosedHz
-      + (AUDIO.engineFilterOpenHz - AUDIO.engineFilterClosedHz)
-      * clamp(throttle * 0.65 + rpmNorm * 0.45, 0, 1);
-    const formantHz = AUDIO.engineFormantMinHz
-      + (AUDIO.engineFormantMaxHz - AUDIO.engineFormantMinHz) * (0.35 * throttle + 0.65 * rpmNorm);
-    const driveAmount = 0.2 + throttle * 0.45 + rpmNorm * 0.35;
+    // Distinct engine character:
+    // - Rookie: high-revving inline-4 sportbike screamer
+    // - Pro: long-stroke air-cooled single-cylinder cafe-racer thumper ("dug-dug-dug" + megaphone bark)
+    const firingHz = isPro
+      ? AUDIO.proEngineBaseHz + Math.pow(rpmNorm, 1.04) * AUDIO.proEngineMaxHz
+      : AUDIO.engineBaseHz + Math.pow(rpmNorm, 1.12) * AUDIO.engineMaxHz;
+
+    const subGain = isPro
+      ? (0.48 - rpmNorm * 0.14) * (0.72 + throttle * 0.28)
+      : (0.34 - rpmNorm * 0.14) * (0.65 + throttle * 0.35);
+    const fundamentalGain = isPro
+      ? 0.44 + effectiveLoad * 0.26
+      : 0.36 + effectiveLoad * 0.24;
+    const harmonic2Gain = isPro
+      ? (0.20 + rpmNorm * 0.26) * effectiveLoad
+      : (0.14 + rpmNorm * 0.32) * effectiveLoad;
+    const harmonic3Gain = isPro
+      ? clamp((rpmNorm - 0.52) / 0.48, 0, 1) * (0.13 + throttle * 0.10)
+      : clamp((rpmNorm - 0.38) / 0.62, 0, 1) * (0.28 + throttle * 0.18);
+
+    const filterClosedHz = isPro ? AUDIO.proEngineFilterClosedHz : AUDIO.engineFilterClosedHz;
+    const filterOpenHz = isPro ? AUDIO.proEngineFilterOpenHz : AUDIO.engineFilterOpenHz;
+    const filterCutoffHz = filterClosedHz
+      + (filterOpenHz - filterClosedHz)
+      * clamp(throttle * 0.62 + rpmNorm * 0.42 + (isPro ? clutchDisengaged * 0.08 : 0), 0, 1);
+
+    const formantMinHz = isPro ? AUDIO.proEngineFormantMinHz : AUDIO.engineFormantMinHz;
+    const formantMaxHz = isPro ? AUDIO.proEngineFormantMaxHz : AUDIO.engineFormantMaxHz;
+    const formantHz = formantMinHz
+      + (formantMaxHz - formantMinHz) * (0.35 * throttle + 0.65 * rpmNorm);
+    const driveAmount = isPro
+      ? 0.30 + throttle * 0.48 + rpmNorm * 0.28
+      : 0.20 + throttle * 0.45 + rpmNorm * 0.35;
+
+    // Single-cylinder rhythmic combustion thump (active in Pro cafe-racer mode only)
+    const thumpRateHz = isPro
+      ? AUDIO.proThumpIdleHz + Math.pow(rpmNorm, 0.95) * (AUDIO.proThumpMaxHz - AUDIO.proThumpIdleHz)
+      : 0;
+    const thumpDepth = isPro && !telemetry.stalled
+      ? clamp((0.36 - rpmNorm * 0.18) * (0.72 + throttle * 0.28), 0.12, 0.40)
+      : 0;
 
     const limiterActive = !telemetry.stalled && telemetry.rpm >= ENGINE.redlineRpm;
-    const limiterPhase = Math.sin(this.timeSeconds * AUDIO.limiterStutterHz * Math.PI * 2);
+    const stutterHz = isPro ? AUDIO.proLimiterStutterHz : AUDIO.limiterStutterHz;
+    const limiterPhase = Math.sin(this.timeSeconds * stutterHz * Math.PI * 2);
     const limiterStutterGain = limiterActive ? (limiterPhase > 0 ? 1.0 : 0.22) : 1.0;
 
-    // Detect off-throttle exhaust decel crackle/pop when snapping off WOT at high RPM
+    // Detect off-throttle exhaust decel crackle/pop when snapping off throttle at high RPM
     const throttleDrop = this.prevThrottle - throttle;
+    const decelMinRpm = isPro ? AUDIO.proDecelPopMinRpm : AUDIO.decelPopMinRpm;
     const triggerDecelPop = !telemetry.stalled
       && !telemetry.crashed
       && !telemetry.modalOpen
       && this.decelPopCooldown <= 0
-      && telemetry.rpm >= AUDIO.decelPopMinRpm
+      && telemetry.rpm >= decelMinRpm
       && throttleDrop >= AUDIO.decelPopThrottleDrop;
     if (triggerDecelPop) {
       this.decelPopCooldown = AUDIO.decelPopCooldownSeconds;
@@ -406,10 +475,18 @@ export class MixController {
     this.prevThrottle = throttle;
 
     const speedNorm = clamp(telemetry.speed / AUDIO.windSpeedReference, 0, 1.3);
-    const mechanicalWhineHz = 280 + speedNorm * 640 + gearNorm * 160;
+    const mechanicalWhineHz = isPro
+      ? 190 + speedNorm * 410 + gearNorm * 110
+      : 280 + speedNorm * 640 + gearNorm * 160;
     const mechanicalWhineGain = telemetry.stalled
       ? 0
-      : clamp(speedNorm * 0.08 * (0.5 + throttle * 0.5), 0, 0.09);
+      : clamp(speedNorm * (isPro ? 0.065 : 0.08) * (0.5 + throttle * 0.5), 0, 0.09);
+
+    // Continuous clutch basket / release-bearing metallic chatter while clutch lever is held in on a running bike
+    const clutchChatterHz = 1280 + rpmNorm * 1150;
+    const clutchChatterGain = isPro && !telemetry.stalled && !telemetry.crashed && clutchDisengaged > 0.25
+      ? clamp((clutchDisengaged - 0.25) / 0.75, 0, 1) * (0.045 + rpmNorm * 0.065)
+      : 0;
 
     const boostActive = telemetry.boost && !telemetry.crashed && telemetry.runStatus === 'racing';
     const boostGain = boostActive ? 0.22 : 0;
@@ -481,6 +558,7 @@ export class MixController {
       busGains,
       vehicleModalCutoffHz,
       engine: {
+        engineStyle,
         firingHz,
         subGain,
         fundamentalGain,
@@ -489,14 +567,20 @@ export class MixController {
         filterCutoffHz,
         formantHz,
         driveAmount,
+        thumpRateHz,
+        thumpDepth,
         limiterActive,
         limiterStutterGain,
         mechanicalWhineHz,
         mechanicalWhineGain,
+        clutchChatterHz,
+        clutchChatterGain,
         boostGain,
         boostPitchHz,
         masterEngineGain,
         triggerDecelPop,
+        triggerClutchCue,
+        clutchIntensity,
       },
       environment: {
         tireRumbleGain,

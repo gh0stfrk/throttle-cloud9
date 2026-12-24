@@ -194,4 +194,85 @@ describe('MixController (priority ducking, powertrain synthesis, adaptive music)
     expect(muted.busGains.vehicle).toBeLessThan(0.005);
     expect(muted.busGains.critical).toBeLessThan(0.005);
   });
+
+  it('gives Pro mode cafe racer a distinct single-cylinder thumper engine voice compared to Rookie sportbike', () => {
+    const rookieMix = new MixController();
+    const proMix = new MixController();
+
+    const rookieIdle = rookieMix.update(
+      makeTelemetry({ mode: 'rookie', rpm: ENGINE.idleRpm, throttle: 0.2, clutch: 1 }),
+      0.016,
+    );
+    const proIdle = proMix.update(
+      makeTelemetry({ mode: 'pro', rpm: ENGINE.idleRpm, throttle: 0.2, clutch: 1 }),
+      0.016,
+    );
+
+    const rookieWot = rookieMix.update(
+      makeTelemetry({ mode: 'rookie', rpm: 9500, throttle: 1, speed: 28, gear: 4, clutch: 1 }),
+      0.016,
+    );
+    const proWot = proMix.update(
+      makeTelemetry({ mode: 'pro', rpm: 9500, throttle: 1, speed: 28, gear: 4, clutch: 1 }),
+      0.016,
+    );
+
+    // Pro single-cylinder thumper fires lower, pushes heavier sub/fundamental, warms the exhaust formant/cutoff, and pulses rhythmically
+    expect(proIdle.engine.engineStyle).toBe('pro');
+    expect(proIdle.engine.firingHz).toBeLessThan(rookieIdle.engine.firingHz * 0.75);
+    expect(proWot.engine.firingHz).toBeLessThan(rookieWot.engine.firingHz * 0.7);
+    expect(proIdle.engine.subGain).toBeGreaterThan(rookieIdle.engine.subGain);
+    expect(proWot.engine.harmonic3Gain).toBeLessThan(rookieWot.engine.harmonic3Gain);
+    expect(proWot.engine.formantHz).toBeLessThan(rookieWot.engine.formantHz);
+    expect(proWot.engine.filterCutoffHz).toBeLessThan(rookieWot.engine.filterCutoffHz);
+    expect(rookieIdle.engine.thumpDepth).toBe(0);
+    expect(proIdle.engine.thumpDepth).toBeGreaterThan(0.2);
+    expect(proIdle.engine.thumpRateHz).toBeGreaterThan(6);
+    expect(proWot.engine.thumpRateHz).toBeGreaterThan(proIdle.engine.thumpRateHz);
+  });
+
+  it('triggers realistic clutch pull/release cues, continuous basket chatter, and RPM-scaled bite intensity in Pro mode', () => {
+    const mix = new MixController();
+
+    // Start in Rookie then switch to Pro: mode transition must not falsely fire a clutch cue
+    mix.update(makeTelemetry({ mode: 'rookie', rpm: 3000, clutch: 0.3 }), 0.016);
+    const switched = mix.update(makeTelemetry({ mode: 'pro', rpm: 3000, clutch: 1 }), 0.016);
+    expect(switched.engine.triggerClutchCue).toBeNull();
+    expect(switched.engine.clutchChatterGain).toBe(0);
+
+    // Pulling clutch lever in (engagement 1 -> 0) fires 'pull' once and starts basket chatter
+    const pulled = mix.update(makeTelemetry({ mode: 'pro', rpm: 4500, throttle: 0.2, clutch: 0 }), 0.016);
+    expect(pulled.engine.triggerClutchCue).toBe('pull');
+    expect(pulled.engine.clutchChatterGain).toBeGreaterThan(0.03);
+
+    // Holding clutch in does not re-trigger 'pull', while chatter stays active
+    const held = mix.update(makeTelemetry({ mode: 'pro', rpm: 5000, throttle: 0.3, clutch: 0.05 }), 0.016);
+    expect(held.engine.triggerClutchCue).toBeNull();
+    expect(held.engine.clutchChatterGain).toBeGreaterThan(0.03);
+
+    // Releasing clutch at high RPM + throttle fires 'release' with strong bite intensity and stops chatter
+    const highRpmRelease = mix.update(
+      makeTelemetry({ mode: 'pro', rpm: 9200, throttle: 0.9, clutch: 1 }),
+      0.016,
+    );
+    expect(highRpmRelease.engine.triggerClutchCue).toBe('release');
+    expect(highRpmRelease.engine.clutchChatterGain).toBe(0);
+
+    // Compare against gentle idle clutch release
+    mix.update(makeTelemetry({ mode: 'pro', rpm: ENGINE.idleRpm, throttle: 0, clutch: 0 }), 0.016);
+    const idleRelease = mix.update(
+      makeTelemetry({ mode: 'pro', rpm: ENGINE.idleRpm, throttle: 0, clutch: 1 }),
+      0.016,
+    );
+    expect(idleRelease.engine.triggerClutchCue).toBe('release');
+    expect(highRpmRelease.engine.clutchIntensity).toBeGreaterThan(idleRelease.engine.clutchIntensity);
+
+    // Clutch cues allocate cleanly with non-repeating variations
+    const vPull = mix.triggerCue('clutchPull', () => 0);
+    const vRel = mix.triggerCue('clutchRelease', () => 0);
+    expect(vPull).not.toBeNull();
+    expect(vRel).not.toBeNull();
+    expect(CUE_SPECS.clutchPull.variationCount).toBeGreaterThanOrEqual(3);
+    expect(CUE_SPECS.clutchRelease.variationCount).toBeGreaterThanOrEqual(3);
+  });
 });

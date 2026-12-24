@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 48" width="160" height="48">
+  <defs>
+    <linearGradient id="cafeSwingMetal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#354F73"/>
+      <stop offset="55%" stop-color="#172942"/>
+      <stop offset="100%" stop-color="#0A1424"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Classic tubular steel swingarm beam -->
+  <path d="M 16 17 L 142 13 L 144 35 L 16 31 Z" fill="url(#cafeSwingMetal)" stroke="#06101F" stroke-width="2.8" stroke-linejoin="round"/>
+  <!-- Brushed-silver upper chain guard -->
+  <path d="M 38 11 L 128 9 L 126 16 L 40 17 Z" fill="#89AACB" stroke="#06101F" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Electric-blue rear axle tensioner block -->
+  <rect x="12" y="18" width="16" height="12" rx="3" fill="#00AEEF" stroke="#06101F" stroke-width="2"/>
+  <circle cx="20" cy="24" r="4.5" fill="#E8F4FF" stroke="#06101F" stroke-width="1.8"/>
+  <!-- Swingarm pivot bushing -->
+  <circle cx="140" cy="24" r="7" fill="#9BB6D4" stroke="#06101F" stroke-width="2.2"/>
+  <circle cx="140" cy="24" r="3" fill="#06101F"/>
+</svg>

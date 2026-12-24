@@ -1,3 +1,4 @@
+import type { RideMode } from '../sim/input';
 import type { AllocatedVoice } from './mix-controller';
 import type { SharedAudioBuffers } from './noise-buffers';
 import type { AudioBusId } from './sound-spec';
@@ -9,6 +10,8 @@ export interface CueContext {
   readonly combo?: number;
   /** Shift direction for mechanical shift character. */
   readonly shiftDirection?: 'up' | 'down';
+  /** Active bike voice style (sportbike in Rookie, cafe-racer thumper in Pro). */
+  readonly bikeStyle?: RideMode;
   /** Subtle spatial pan in [-0.5 .. 0.5]. */
   readonly pan?: number;
 }
@@ -42,7 +45,13 @@ export class LayeredSfxBank {
 
     switch (voice.cue) {
       case 'shift':
-        this.playShift(dest, now, p, v, ctx.shiftDirection ?? 'up');
+        this.playShift(dest, now, p, v, ctx.shiftDirection ?? 'up', ctx.bikeStyle ?? 'rookie');
+        break;
+      case 'clutchPull':
+        this.playClutchPull(dest, now, p, v, intensity);
+        break;
+      case 'clutchRelease':
+        this.playClutchRelease(dest, now, p, v, intensity);
         break;
       case 'landing':
         this.playLanding(dest, now, p, v, intensity);
@@ -69,7 +78,7 @@ export class LayeredSfxBank {
         this.playBoostIgnition(dest, now, p, v);
         break;
       case 'decelPop':
-        this.playDecelPop(dest, now, p, v);
+        this.playDecelPop(dest, now, p, v, ctx.bikeStyle ?? 'rookie');
         break;
       case 'uiNav':
         this.playUiNav(dest, now, p, v);
@@ -93,32 +102,109 @@ export class LayeredSfxBank {
     pitch: number,
     variation: number,
     direction: 'up' | 'down',
+    bikeStyle: RideMode,
   ): void {
     const dirFactor = direction === 'up' ? 1.08 : 0.88;
+    const isPro = bikeStyle === 'pro';
+    const toneScale = isPro ? 0.78 : 1.0;
     // Transient: metallic dog-box click
-    this.noiseBurst(dest, now, 0.032, {
+    this.noiseBurst(dest, now, isPro ? 0.038 : 0.032, {
       buffer: this.buffers.whiteNoise,
       filterType: 'bandpass',
-      freqStart: (1450 + variation * 140) * pitch * dirFactor,
-      freqEnd: 780 * pitch,
-      q: 3.8,
-      gain: 0.16,
+      freqStart: (1450 + variation * 140) * pitch * dirFactor * toneScale,
+      freqEnd: 780 * pitch * toneScale,
+      q: isPro ? 3.2 : 3.8,
+      gain: isPro ? 0.19 : 0.16,
     });
-    // Body: short mechanical clunk
-    this.toneSweep(dest, now, 0.085, {
+    // Body: short mechanical clunk (deeper & chunkier on the Pro cafe racer)
+    this.toneSweep(dest, now, isPro ? 0.105 : 0.085, {
       wave: 'triangle',
-      freqStart: (230 + variation * 15) * pitch * dirFactor,
-      freqEnd: 78 * pitch,
-      gain: 0.22,
+      freqStart: (230 + variation * 15) * pitch * dirFactor * toneScale,
+      freqEnd: (isPro ? 62 : 78) * pitch,
+      gain: isPro ? 0.27 : 0.22,
     });
-    // Sweetener: quick-shifter exhaust pop
-    this.noiseBurst(dest, now + 0.015, 0.09, {
+    // Sweetener: exhaust pop on shift
+    this.noiseBurst(dest, now + 0.015, isPro ? 0.11 : 0.09, {
       buffer: this.buffers.pinkNoise,
       filterType: 'bandpass',
-      freqStart: (380 + variation * 35) * pitch,
-      freqEnd: 150 * pitch,
+      freqStart: (380 + variation * 35) * pitch * toneScale,
+      freqEnd: (isPro ? 115 : 150) * pitch,
       q: 1.5,
-      gain: 0.15,
+      gain: isPro ? 0.18 : 0.15,
+    });
+  }
+
+  /** Clutch lever pull-in (disengage): cable/pivot click + pressure-plate spring unload + bearing ring. */
+  private playClutchPull(
+    dest: AudioNode,
+    now: number,
+    pitch: number,
+    variation: number,
+    intensity: number,
+  ): void {
+    // Transient: crisp metallic lever pivot & cable tension snap
+    this.noiseBurst(dest, now, 0.026, {
+      buffer: this.buffers.whiteNoise,
+      filterType: 'bandpass',
+      freqStart: (2350 + variation * 160) * pitch,
+      freqEnd: 1120 * pitch,
+      q: 4.2,
+      gain: 0.14 * intensity,
+    });
+    // Body: clutch basket spring unload clack
+    this.toneSweep(dest, now + 0.004, 0.06, {
+      wave: 'triangle',
+      freqStart: (430 + variation * 24) * pitch,
+      freqEnd: 180 * pitch,
+      gain: 0.16 * intensity,
+    });
+    // Sweetener: subtle release-bearing metallic ping
+    this.toneSweep(dest, now + 0.01, 0.075, {
+      wave: 'sine',
+      freqStart: (1080 + variation * 45) * pitch,
+      freqEnd: 740 * pitch,
+      gain: 0.06 * intensity,
+    });
+  }
+
+  /** Clutch lever release (engage): lever snick + friction-plate bite hiss + driveline thunk. */
+  private playClutchRelease(
+    dest: AudioNode,
+    now: number,
+    pitch: number,
+    variation: number,
+    intensity: number,
+  ): void {
+    // Transient: lever return snick
+    this.noiseBurst(dest, now, 0.028, {
+      buffer: this.buffers.whiteNoise,
+      filterType: 'bandpass',
+      freqStart: (1820 + variation * 130) * pitch,
+      freqEnd: 840 * pitch,
+      q: 3.4,
+      gain: 0.13 * intensity,
+    });
+    // Body: driveline / clutch-plate lock-up thunk (meatier at high RPM)
+    this.toneSweep(dest, now + 0.008, 0.115, {
+      wave: 'triangle',
+      freqStart: (192 + variation * 14) * pitch,
+      freqEnd: 62 * pitch,
+      gain: 0.25 * intensity,
+    });
+    this.toneSweep(dest, now + 0.008, 0.095, {
+      wave: 'sine',
+      freqStart: (118 + variation * 8) * pitch,
+      freqEnd: 46 * pitch,
+      gain: 0.19 * intensity,
+    });
+    // Tail: brief friction-plate slip / bite hiss
+    this.noiseBurst(dest, now + 0.012, 0.09, {
+      buffer: this.buffers.pinkNoise,
+      filterType: 'bandpass',
+      freqStart: (1320 + variation * 95) * pitch,
+      freqEnd: 420 * pitch,
+      q: 2.1,
+      gain: 0.14 * intensity,
     });
   }
 
@@ -323,24 +409,32 @@ export class LayeredSfxBank {
     });
   }
 
-  /** Off-throttle exhaust decel crackle/pop. */
-  private playDecelPop(dest: AudioNode, now: number, pitch: number, variation: number): void {
-    const pops = variation % 2 === 0 ? 2 : 1;
+  /** Off-throttle exhaust decel crackle/pop (deeper megaphone burble on Pro cafe racer). */
+  private playDecelPop(
+    dest: AudioNode,
+    now: number,
+    pitch: number,
+    variation: number,
+    bikeStyle: RideMode,
+  ): void {
+    const isPro = bikeStyle === 'pro';
+    const pops = isPro ? (variation % 2 === 0 ? 3 : 2) : (variation % 2 === 0 ? 2 : 1);
+    const toneScale = isPro ? 0.72 : 1.0;
     for (let i = 0; i < pops; i++) {
-      const t = now + i * (0.045 + variation * 0.008);
-      this.noiseBurst(dest, t, 0.055, {
+      const t = now + i * (0.048 + variation * 0.009);
+      this.noiseBurst(dest, t, isPro ? 0.07 : 0.055, {
         buffer: this.buffers.pinkNoise,
         filterType: 'bandpass',
-        freqStart: (340 + variation * 45) * pitch,
-        freqEnd: 110 * pitch,
-        q: 1.6,
-        gain: i === 0 ? 0.2 : 0.13,
+        freqStart: (340 + variation * 45) * pitch * toneScale,
+        freqEnd: (isPro ? 82 : 110) * pitch,
+        q: isPro ? 1.9 : 1.6,
+        gain: (i === 0 ? 0.22 : 0.14) * (isPro ? 1.1 : 1.0),
       });
-      this.toneSweep(dest, t, 0.05, {
+      this.toneSweep(dest, t, isPro ? 0.068 : 0.05, {
         wave: 'triangle',
-        freqStart: (150 + variation * 12) * pitch,
-        freqEnd: 58 * pitch,
-        gain: 0.14,
+        freqStart: (150 + variation * 12) * pitch * toneScale,
+        freqEnd: (isPro ? 44 : 58) * pitch,
+        gain: isPro ? 0.18 : 0.14,
       });
     }
   }

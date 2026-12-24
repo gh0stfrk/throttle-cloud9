@@ -1,4 +1,8 @@
 import bikeBodySvg from './svg/bike-body.svg?raw';
+import bikeCafeBodySvg from './svg/bike-cafe-body.svg?raw';
+import bikeCafeForkSvg from './svg/bike-cafe-fork.svg?raw';
+import bikeCafeSwingarmSvg from './svg/bike-cafe-swingarm.svg?raw';
+import bikeCafeWheelSvg from './svg/bike-cafe-wheel.svg?raw';
 import bikeForkSvg from './svg/bike-fork.svg?raw';
 import bikeRiderSvg from './svg/bike-rider.svg?raw';
 import bikeSwingarmSvg from './svg/bike-swingarm.svg?raw';
@@ -15,10 +19,14 @@ import sponsorsData from './sponsors.json';
 
 export type AssetId =
   | 'bikeBody'
+  | 'bikeCafeBody'
   | 'bikeRider'
   | 'bikeWheel'
+  | 'bikeCafeWheel'
   | 'bikeFork'
+  | 'bikeCafeFork'
   | 'bikeSwingarm'
+  | 'bikeCafeSwingarm'
   | 'doodleTile'
   | 'starSparkle'
   | 'exhaustFlame'
@@ -64,6 +72,13 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
     anchor: { x: 0.5, y: 0.62 },
     worldSize: { width: 1.88, height: 0.94 },
   },
+  bikeCafeBody: {
+    id: 'bikeCafeBody',
+    rawSvg: bikeCafeBodySvg,
+    resolution: 3,
+    anchor: { x: 0.5, y: 0.62 },
+    worldSize: { width: 1.88, height: 0.94 },
+  },
   bikeRider: {
     id: 'bikeRider',
     rawSvg: bikeRiderSvg,
@@ -78,6 +93,13 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
     anchor: { x: 0.5, y: 0.5 },
     worldSize: { width: 0.64, height: 0.64 },
   },
+  bikeCafeWheel: {
+    id: 'bikeCafeWheel',
+    rawSvg: bikeCafeWheelSvg,
+    resolution: 3,
+    anchor: { x: 0.5, y: 0.5 },
+    worldSize: { width: 0.64, height: 0.64 },
+  },
   bikeFork: {
     id: 'bikeFork',
     rawSvg: bikeForkSvg,
@@ -85,9 +107,23 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
     anchor: { x: 0.5, y: 0.08 },
     worldSize: { width: 0.14, height: 0.48 },
   },
+  bikeCafeFork: {
+    id: 'bikeCafeFork',
+    rawSvg: bikeCafeForkSvg,
+    resolution: 3,
+    anchor: { x: 0.5, y: 0.08 },
+    worldSize: { width: 0.14, height: 0.48 },
+  },
   bikeSwingarm: {
     id: 'bikeSwingarm',
     rawSvg: bikeSwingarmSvg,
+    resolution: 3,
+    anchor: { x: 0.88, y: 0.5 },
+    worldSize: { width: 0.58, height: 0.17 },
+  },
+  bikeCafeSwingarm: {
+    id: 'bikeCafeSwingarm',
+    rawSvg: bikeCafeSwingarmSvg,
     resolution: 3,
     anchor: { x: 0.88, y: 0.5 },
     worldSize: { width: 0.58, height: 0.17 },

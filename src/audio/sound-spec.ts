@@ -2,6 +2,8 @@ export type AudioBusId = 'critical' | 'sfx' | 'vehicle' | 'ambience' | 'music' |
 
 export type SoundCue =
   | 'shift'
+  | 'clutchPull'
+  | 'clutchRelease'
   | 'landing'
   | 'cleanLanding'
   | 'crash'
@@ -169,6 +171,30 @@ export const CUE_SPECS: Record<SoundCue, CueSpec> = {
     minCooldownSeconds: 0.05,
     duckRules: [
       { targetBus: 'vehicle', duckDb: -2.2, holdSeconds: 0.03, releaseSeconds: 0.1 },
+    ],
+  },
+  clutchPull: {
+    cue: 'clutchPull',
+    bus: 'sfx',
+    priority: 74,
+    durationSeconds: 0.13,
+    variationCount: 4,
+    pitchJitter: 0.045,
+    minCooldownSeconds: 0.055,
+    duckRules: [
+      { targetBus: 'vehicle', duckDb: -1.4, holdSeconds: 0.02, releaseSeconds: 0.08 },
+    ],
+  },
+  clutchRelease: {
+    cue: 'clutchRelease',
+    bus: 'sfx',
+    priority: 77,
+    durationSeconds: 0.16,
+    variationCount: 4,
+    pitchJitter: 0.045,
+    minCooldownSeconds: 0.055,
+    duckRules: [
+      { targetBus: 'vehicle', duckDb: -2.0, holdSeconds: 0.03, releaseSeconds: 0.1 },
     ],
   },
   checkpoint: {

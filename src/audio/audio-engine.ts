@@ -57,7 +57,25 @@ export class AudioEngine {
 
     // Fire off-throttle exhaust decel pop automatically when MixController detects a high-RPM throttle chop
     if (state.engine.triggerDecelPop) {
-      this.trigger('decelPop', { pan: state.environment.spatialPan });
+      this.trigger('decelPop', {
+        pan: state.environment.spatialPan,
+        bikeStyle: state.engine.engineStyle,
+      });
+    }
+
+    // Fire realistic mechanical clutch pull/release sounds when operating the manual clutch
+    if (state.engine.triggerClutchCue === 'pull') {
+      this.trigger('clutchPull', {
+        intensity: state.engine.clutchIntensity,
+        pan: state.environment.spatialPan,
+        bikeStyle: state.engine.engineStyle,
+      });
+    } else if (state.engine.triggerClutchCue === 'release') {
+      this.trigger('clutchRelease', {
+        intensity: state.engine.clutchIntensity,
+        pan: state.environment.spatialPan,
+        bikeStyle: state.engine.engineStyle,
+      });
     }
 
     if (!this.context || !this.busGains || !this.engineSynth || !this.musicEngine) return;
