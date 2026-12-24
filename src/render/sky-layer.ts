@@ -37,6 +37,7 @@ export class SkyLayer extends Container {
   private horizonGradient: FillGradient | null = null;
   private lastWidth = 0;
   private lastHeight = 0;
+  private silhouetteRepeats = 0;
   private elapsedSeconds = 0;
   private shootingStarCooldown = 4.5;
   private shootingStarAge = -1;
@@ -58,16 +59,26 @@ export class SkyLayer extends Container {
     this.initStars(assets);
     this.initSearchlights();
     this.initShootingStar();
-    this.buildParallaxSilhouettes();
+    this.buildParallaxSilhouettes(3);
   }
 
   update(width: number, height: number, cameraX: number, dtSeconds: number): void {
     this.elapsedSeconds += dtSeconds;
+    const skyScale = Math.max(0.2, height / DISPLAY.hud.referenceHeight);
+    const tileSpan = 1600;
+    const scaledTileSpan = tileSpan * skyScale;
 
     if (width !== this.lastWidth || height !== this.lastHeight) {
       this.lastWidth = width;
       this.lastHeight = height;
       this.rebuildBackdrop(width, height);
+      const neededRepeats = Math.max(3, Math.ceil(width / Math.max(1, scaledTileSpan)) + 2);
+      if (neededRepeats !== this.silhouetteRepeats) {
+        this.buildParallaxSilhouettes(neededRepeats);
+      }
+      this.farLayer.scale.set(skyScale, skyScale);
+      this.midLayer.scale.set(skyScale, skyScale);
+      this.nearLayer.scale.set(skyScale, skyScale);
       this.layoutParallaxY(height);
     }
 
@@ -77,28 +88,30 @@ export class SkyLayer extends Container {
     // Sweeping night-arena stadium searchlight beams
     for (const light of this.searchlights) {
       light.beam.position.set(width * light.baseXFraction, height * 0.62);
+      light.beam.scale.set(skyScale, skyScale);
       light.beam.rotation = Math.sin(this.elapsedSeconds * light.speed + light.phase) * light.amplitude;
       light.beam.alpha = 0.55 + 0.25 * Math.sin(this.elapsedSeconds * 1.4 + light.phase);
     }
 
     // Twinkling, gently rotating 4-point stars
+    const wrapMargin = 40 * skyScale;
+    const wrapSpan = width + wrapMargin;
     for (const star of this.stars) {
-      const parallaxX = ((star.baseX * width - cameraX * 2.5) % (width + 40) + (width + 40)) % (width + 40) - 20;
+      const parallaxX = ((star.baseX * width - cameraX * 2.5 * skyScale) % wrapSpan + wrapSpan) % wrapSpan - wrapMargin * 0.5;
       star.sprite.position.set(parallaxX, star.baseY * height * 0.56);
       const twinkle = 0.55 + 0.45 * Math.sin(this.elapsedSeconds * star.speed + star.phase);
       star.sprite.alpha = 0.3 + twinkle * 0.65;
-      const s = star.baseScale * (0.85 + twinkle * 0.3);
+      const s = star.baseScale * skyScale * (0.85 + twinkle * 0.3);
       star.sprite.scale.set(s, s);
       star.sprite.rotation += star.spinSpeed * dtSeconds;
     }
 
     // Periodic shooting star streak across upper night sky (visual-only)
-    this.updateShootingStar(width, height, dtSeconds);
+    this.updateShootingStar(width, height, skyScale, dtSeconds);
 
-    const tileSpan = 1600;
-    this.farLayer.x = -(((cameraX * 5) % tileSpan) + tileSpan) % tileSpan;
-    this.midLayer.x = -(((cameraX * 12) % tileSpan) + tileSpan) % tileSpan;
-    this.nearLayer.x = -(((cameraX * 22) % tileSpan) + tileSpan) % tileSpan;
+    this.farLayer.x = -(((cameraX * 5 * skyScale) % scaledTileSpan) + scaledTileSpan) % scaledTileSpan;
+    this.midLayer.x = -(((cameraX * 12 * skyScale) % scaledTileSpan) + scaledTileSpan) % scaledTileSpan;
+    this.nearLayer.x = -(((cameraX * 22 * skyScale) % scaledTileSpan) + scaledTileSpan) % scaledTileSpan;
   }
 
   destroyLayer(): void {
@@ -155,7 +168,7 @@ export class SkyLayer extends Container {
     this.shootingStar.visible = false;
   }
 
-  private updateShootingStar(width: number, height: number, dtSeconds: number): void {
+  private updateShootingStar(width: number, height: number, skyScale: number, dtSeconds: number): void {
     if (this.shootingStarAge < 0) {
       this.shootingStarCooldown -= dtSeconds;
       if (this.shootingStarCooldown <= 0) {
@@ -177,9 +190,10 @@ export class SkyLayer extends Container {
     }
 
     const t = this.shootingStarAge / duration;
+    this.shootingStar.scale.set(skyScale, skyScale);
     this.shootingStar.position.set(
-      this.shootingStarStartX + t * 280,
-      this.shootingStarStartY + t * 76,
+      this.shootingStarStartX + t * 280 * skyScale,
+      this.shootingStarStartY + t * 76 * skyScale,
     );
     this.shootingStar.alpha = Math.sin(t * Math.PI);
   }
@@ -213,9 +227,9 @@ export class SkyLayer extends Container {
     this.horizonGlow.rect(0, height * 0.42, width, height * 0.36).fill(this.horizonGradient);
   }
 
-  private buildParallaxSilhouettes(): void {
+  private buildParallaxSilhouettes(repeats: number): void {
+    this.silhouetteRepeats = repeats;
     const tileSpan = 1600;
-    const repeats = 3;
 
     // Far layer: bold angular mountain/arena ridges
     this.farLayer.clear();

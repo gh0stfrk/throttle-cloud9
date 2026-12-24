@@ -224,4 +224,24 @@ describe('CameraController action pullback and jump landing framing', () => {
     const state = camera.update(makeSnapshot({ speed: 0 }), track.points, 1920, 1080, 0.016, true);
     expect(state.zoom).toBeLessThanOrEqual(CAMERA.reducedMotionZoom);
   });
+
+  it('keeps identical world-to-viewport framing across 25%–200% browser zoom and 720p–4K screens', () => {
+    const track = getTrack('neon-sprint');
+    const restSnap = makeSnapshot({ position: { x: 10, y: 0.7 }, speed: 0 });
+    const viewports = [
+      { name: '25% zoom (7680x4000)', width: 7680, height: 4000 },
+      { name: '50% zoom (3840x2000)', width: 3840, height: 2000 },
+      { name: '4K (3840x2160)', width: 3840, height: 2160 },
+      { name: '1080p @ 100%', width: 1920, height: 1080 },
+      { name: '720p @ 100%', width: 1280, height: 720 },
+      { name: '200% zoom (960x540)', width: 960, height: 540 },
+    ];
+
+    for (const vp of viewports) {
+      const camera = new CameraController();
+      const cam = camera.update(restSnap, track.points, vp.width, vp.height, 0.016);
+      const visibleMetersY = vp.height / cam.scale;
+      expect(visibleMetersY, vp.name).toBeCloseTo(CAMERA.visibleMetersHeight, 2);
+    }
+  });
 });

@@ -4,6 +4,7 @@ import type { RideMode } from '../sim/input';
 import type { SimulationSnapshot } from '../sim/sim';
 import type { GamepadAction } from '../platform/gamepad-actions';
 import type { LeaderboardEntry, LeaderboardStore } from '../platform/leaderboard';
+import { computeModalFitScale, computeUiScale, LEADERBOARD_DISPLAY_LIMIT } from './modal-layout';
 
 export type OverlayScreen = 'none' | 'tracks' | 'leaderboard' | 'results';
 
@@ -38,6 +39,11 @@ export class OverlayUI {
   private submittedIsRecord = false;
   private submittedRank = -1;
   private lastTag = 'PLY';
+  private fitRafId: number | null = null;
+  private readonly handleViewportResize = (): void => {
+    this.fitQuickBar();
+    this.fitActiveModal();
+  };
 
   constructor(parent: HTMLElement, leaderboard: LeaderboardStore, callbacks: OverlayCallbacks) {
     this.leaderboard = leaderboard;
@@ -68,6 +74,10 @@ export class OverlayUI {
 
     this.root.append(this.quickBar, this.modalBackdrop);
     parent.appendChild(this.root);
+    this.fitQuickBar();
+
+    window.addEventListener('resize', this.handleViewportResize);
+    window.visualViewport?.addEventListener('resize', this.handleViewportResize);
   }
 
   get currentScreen(): OverlayScreen {
@@ -103,11 +113,57 @@ export class OverlayUI {
   close(): void {
     const wasOpen = this.screen !== 'none';
     this.screen = 'none';
+    if (this.fitRafId !== null) {
+      cancelAnimationFrame(this.fitRafId);
+      this.fitRafId = null;
+    }
     this.modalBackdrop.classList.add('hidden');
     this.modalBackdrop.replaceChildren();
     if (wasOpen) {
       this.callbacks.onClose();
     }
+  }
+
+  private fitQuickBar(): void {
+    const viewportWidth = this.root.clientWidth || window.innerWidth;
+    const viewportHeight = this.root.clientHeight || window.innerHeight;
+    const uiScale = computeUiScale(viewportWidth, viewportHeight);
+    this.quickBar.style.transform = `scale(${uiScale.toFixed(4)})`;
+    this.quickBar.dataset.uiScale = uiScale.toFixed(4);
+  }
+
+  private scheduleFitActiveModal(): void {
+    this.fitActiveModal();
+    if (this.fitRafId !== null) {
+      cancelAnimationFrame(this.fitRafId);
+    }
+    this.fitRafId = requestAnimationFrame(() => {
+      this.fitRafId = null;
+      this.fitActiveModal();
+    });
+  }
+
+  private fitActiveModal(): void {
+    if (this.screen === 'none') return;
+    const modal = this.modalBackdrop.querySelector<HTMLElement>('.rl-modal');
+    if (!modal) return;
+
+    const contentWidth = modal.offsetWidth;
+    const contentHeight = modal.offsetHeight;
+    if (contentWidth <= 0 || contentHeight <= 0) return;
+
+    const viewportWidth = this.modalBackdrop.clientWidth || window.innerWidth;
+    const viewportHeight = this.modalBackdrop.clientHeight || window.innerHeight;
+
+    const fit = computeModalFitScale({
+      viewportWidth,
+      viewportHeight,
+      contentWidth,
+      contentHeight,
+    });
+
+    modal.style.transform = `scale(${fit.scale.toFixed(4)})`;
+    modal.dataset.modalScale = fit.scale.toFixed(4);
   }
 
   openTracks(currentTrackId: TrackId, currentMode: RideMode): void {
@@ -315,11 +371,12 @@ export class OverlayUI {
     const snap = this.lastResultSnapshot;
     if (!snap) return ['restart', 'next', 'tracks'];
     const finished = snap.runStatus === 'finished';
-    const qualifies = this.leaderboard.qualifiesForTop10(
+    const qualifies = this.leaderboard.qualifiesForTopN(
       snap.trackId,
       snap.mode,
       snap.scoreBreakdown.totalPoints,
       finished,
+      LEADERBOARD_DISPLAY_LIMIT,
     );
     return !this.submittedEntryId && qualifies
       ? ['save', 'restart', 'next', 'tracks']
@@ -437,6 +494,7 @@ export class OverlayUI {
         this.callbacks.onSelectTrack(trackId);
       });
     });
+    this.scheduleFitActiveModal();
   }
 
   private renderLeaderboardModal(): void {
@@ -463,7 +521,7 @@ export class OverlayUI {
             <span class="rl-brand-sep"></span>
             <div>
               <div class="rl-kicker">${escapeHtml(activeTrack.name)} · ${this.activeMode.toUpperCase()}</div>
-              <h2 class="rl-title">TOP 10 STANDINGS</h2>
+              <h2 class="rl-title">TOP ${LEADERBOARD_DISPLAY_LIMIT} STANDINGS</h2>
             </div>
           </div>
           <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">B / ESC</span></button>
@@ -496,6 +554,7 @@ export class OverlayUI {
         this.renderLeaderboardModal();
       });
     });
+    this.scheduleFitActiveModal();
   }
 
   private renderResultsModal(): void {
@@ -506,7 +565,13 @@ export class OverlayUI {
     const finished = snap.runStatus === 'finished';
     const b = snap.scoreBreakdown;
     const entries = this.leaderboard.getEntries(snap.trackId, snap.mode);
-    const qualifies = this.leaderboard.qualifiesForTop10(snap.trackId, snap.mode, b.totalPoints, finished);
+    const qualifies = this.leaderboard.qualifiesForTopN(
+      snap.trackId,
+      snap.mode,
+      b.totalPoints,
+      finished,
+      LEADERBOARD_DISPLAY_LIMIT,
+    );
 
     const parDelta = snap.finishTimeSeconds - track.parTimeSeconds;
     const parBadgeHtml = finished
@@ -523,7 +588,7 @@ export class OverlayUI {
       ? `
         <form class="rl-qualify-bar" data-tag-form>
           <div class="rl-qualify-copy">
-            <span class="rl-qualify-kicker">TOP 10 QUALIFIER</span>
+            <span class="rl-qualify-kicker">TOP ${LEADERBOARD_DISPLAY_LIMIT} QUALIFIER</span>
             <label class="rl-qualify-sub" for="rl-tag-input">TYPE 3 INITIALS</label>
           </div>
           <div class="rl-qualify-controls">
@@ -567,13 +632,16 @@ export class OverlayUI {
             </div>
           </div>
           <div class="rl-status-stamp ${finished ? 'is-finish' : 'is-timeout'}">
+            <span class="rl-status-dot"></span>
             <span>${finished ? 'FINISH' : 'TIME UP'}</span>
           </div>
         </div>
 
         <div class="rl-hero-strip">
           <div class="rl-hero-grade">
-            <div class="rl-grade-shield rl-grade-${b.grade.toLowerCase()}"><span>${b.grade}</span></div>
+            <div class="rl-grade-ring rl-grade-${b.grade.toLowerCase()}" aria-label="Grade ${b.grade}">
+              <span class="rl-grade-letter">${b.grade}</span>
+            </div>
           </div>
           <div class="rl-hero-metric rl-hero-score">
             <div class="rl-hero-label">TOTAL SCORE</div>
@@ -614,7 +682,7 @@ export class OverlayUI {
 
           <div class="rl-results-right">
             <div class="rl-section-head">
-              <span class="rl-section-title">TOP 10 · ${escapeHtml(track.name)}</span>
+              <span class="rl-section-title">TOP ${LEADERBOARD_DISPLAY_LIMIT} · ${escapeHtml(track.name)}</span>
               <span class="rl-section-meta">${snap.mode.toUpperCase()}</span>
             </div>
             ${renderLeaderboardTowerHtml(entries, this.submittedEntryId, 'compact')}
@@ -663,6 +731,7 @@ export class OverlayUI {
     this.modalBackdrop.querySelector('[data-res-tracks]')?.addEventListener('click', () => {
       this.openTracks(snap.trackId, snap.mode);
     });
+    this.scheduleFitActiveModal();
   }
 }
 
@@ -675,11 +744,12 @@ function renderLeaderboardTowerHtml(
     return `<div class="rl-empty">NO STANDINGS YET — COMPLETE A RUN TO CLAIM P1</div>`;
   }
 
-  const topScore = Math.max(1, entries[0]?.score ?? 1);
+  const visibleEntries = entries.slice(0, LEADERBOARD_DISPLAY_LIMIT);
+  const topScore = Math.max(1, visibleEntries[0]?.score ?? 1);
 
   if (variant === 'full') {
-    const podium = entries.slice(0, 3);
-    const rest = entries.slice(3, 10);
+    const podium = visibleEntries.slice(0, 3);
+    const rest = visibleEntries.slice(3, LEADERBOARD_DISPLAY_LIMIT);
 
     const podiumHtml = podium.map((entry, idx) => {
       const rank = idx + 1;
@@ -689,11 +759,10 @@ function renderLeaderboardTowerHtml(
         <div class="rl-podium-card rl-podium-${rank} ${isHighlight ? 'is-highlight' : ''}">
           <div class="rl-podium-head">
             <span class="rl-podium-pos">P${posStr}</span>
-            <span class="rl-mini-grade rl-grade-${entry.grade.toLowerCase()}">${entry.grade}</span>
+            <span class="rl-podium-time ${entry.finished ? '' : 'is-dnf'}">${entry.finished ? `${entry.timeSeconds.toFixed(2)}s` : 'DNF'}</span>
           </div>
           <div class="rl-podium-tag">${escapeHtml(entry.tag)}</div>
           <div class="rl-podium-score">${entry.score.toLocaleString()}<span>PTS</span></div>
-          <div class="rl-podium-time">${entry.finished ? `${entry.timeSeconds.toFixed(2)}s` : 'DNF'}</div>
         </div>
       `;
     }).join('');
@@ -713,7 +782,7 @@ function renderLeaderboardTowerHtml(
     `;
   }
 
-  const compactRowsHtml = entries.slice(0, 10).map((entry, idx) => {
+  const compactRowsHtml = visibleEntries.map((entry, idx) => {
     const rank = idx + 1;
     const isHighlight = highlightId !== null && entry.id === highlightId;
     const barPct = Math.max(10, Math.round((entry.score / topScore) * 100));
@@ -736,7 +805,6 @@ function renderTowerRowHtml(
       <div class="rl-tower-bar" style="width:${barPct}%"></div>
       <span class="rl-tower-pos">${posStr}</span>
       <span class="rl-tower-tag">${escapeHtml(entry.tag)}</span>
-      <span class="rl-mini-grade rl-grade-${entry.grade.toLowerCase()}">${entry.grade}</span>
       <span class="rl-tower-score">${entry.score.toLocaleString()}</span>
       <span class="rl-tower-time ${entry.finished ? '' : 'is-dnf'}">${entry.finished ? `${entry.timeSeconds.toFixed(2)}s` : 'DNF'}</span>
     </div>

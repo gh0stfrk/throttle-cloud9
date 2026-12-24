@@ -17,16 +17,22 @@ function rectsOverlap(a: HudRect, b: HudRect): boolean {
 }
 
 describe('MotoGP Telemetry Arc HUD layout & tachometer', () => {
-  it('keeps all HUD zones inside the safe area and non-overlapping across 720p, 1080p, ultrawide, and 4K', () => {
+  it('keeps all HUD zones inside the safe area and non-overlapping across 25%–200% zoom and 720p–4K', () => {
     const viewports: Array<[number, number]> = [
+      [960, 540],
       [1280, 720],
       [1920, 1080],
       [2560, 1080],
       [3840, 2160],
+      [7680, 4320],
     ];
 
     for (const [w, h] of viewports) {
       const m = computeHudLayout(w, h);
+
+      // Pure proportional scaling relative to 1920x1080 reference (no artificial 1.25x cap)
+      const expectedScale = Math.min(w / DISPLAY.hud.referenceWidth, h / DISPLAY.hud.referenceHeight);
+      expect(m.scale).toBeCloseTo(expectedScale, 4);
 
       // Safe-area containment for top & bottom-right telemetry
       expect(m.scoreBlock.x).toBeGreaterThanOrEqual(m.safeLeft);

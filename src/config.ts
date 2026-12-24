@@ -112,8 +112,10 @@ export const SCORING = {
 export const CAMERA = {
   /** Target vertical world span (in meters) visible at rest; keeps the bike hero-sized at start. */
   visibleMetersHeight: 10.2,
-  minPixelsPerMeter: 56,
-  maxPixelsPerMeter: 130,
+  /** Minimum horizontal world span (in meters) on narrow/4:3 displays so forward sightlines stay clear. */
+  minVisibleMetersWidth: 14.5,
+  minPixelsPerMeter: 12,
+  maxPixelsPerMeter: 2000,
   baseZoom: 1.0,
   /** Minimum zoom floor during big jumps so the bike stays readable while showing the full landing. */
   minZoom: 0.36,
@@ -239,8 +241,8 @@ export const DISPLAY = {
   hud: {
     referenceWidth: 1920,
     referenceHeight: 1080,
-    minScale: 0.68,
-    maxScale: 1.25,
+    minScale: 0.2,
+    maxScale: 8.0,
     safeInsetXFraction: 0.024,
     safeInsetYFraction: 0.028,
     minSafeInsetX: 24,

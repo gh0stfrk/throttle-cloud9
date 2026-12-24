@@ -22,15 +22,27 @@ async function startGame(): Promise<void> {
 
   document.title = GAME_NAME;
   const app = new Application();
+  const getClampedResolution = (): number =>
+    Math.max(0.2, Math.min(window.devicePixelRatio || 1, 2));
+
   await app.init({
     resizeTo: window,
     background: DISPLAY.background,
     antialias: true,
-    resolution: Math.min(window.devicePixelRatio || 1, 2),
+    resolution: getClampedResolution(),
     autoDensity: true,
   });
   app.ticker.stop();
   root.replaceChildren(app.canvas);
+
+  const syncRendererToViewport = (): void => {
+    const nextRes = getClampedResolution();
+    if (Math.abs(app.renderer.resolution - nextRes) > 0.01) {
+      app.renderer.resize(window.innerWidth, window.innerHeight, nextRes);
+    }
+  };
+  window.addEventListener('resize', syncRendererToViewport);
+  window.visualViewport?.addEventListener('resize', syncRendererToViewport);
 
   if (document.fonts?.ready) {
     await document.fonts.ready;

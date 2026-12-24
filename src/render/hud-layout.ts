@@ -62,9 +62,9 @@ export function computeHudLayout(width: number, height: number): HudLayoutMetric
   const rawScale = Math.min(width / cfg.referenceWidth, height / cfg.referenceHeight);
   const scale = Math.max(cfg.minScale, Math.min(cfg.maxScale, rawScale));
 
-  const safeLeft = Math.max(cfg.minSafeInsetX, Math.round(width * cfg.safeInsetXFraction));
+  const safeLeft = Math.round(width * cfg.safeInsetXFraction);
   const safeRight = width - safeLeft;
-  const safeTop = Math.max(cfg.minSafeInsetY, Math.round(height * cfg.safeInsetYFraction));
+  const safeTop = Math.round(height * cfg.safeInsetYFraction);
   const safeBottom = height - safeTop;
 
   const scoreWidth = Math.round(230 * scale);
@@ -86,8 +86,8 @@ export function computeHudLayout(width: number, height: number): HudLayoutMetric
   };
 
   // Top-center razor-thin progress line, strictly between scoreBlock and timerBlock
-  const centerGap = Math.max(24, Math.round(36 * scale));
-  const maxProgWidth = Math.max(120, timerBlock.x - (scoreBlock.x + scoreBlock.width) - centerGap * 2);
+  const centerGap = Math.round(36 * scale);
+  const maxProgWidth = Math.max(Math.round(48 * scale), timerBlock.x - (scoreBlock.x + scoreBlock.width) - centerGap * 2);
   const progWidth = Math.min(Math.round(420 * scale), maxProgWidth);
   const progressBar: HudRect = {
     x: Math.round(width * 0.5 - progWidth * 0.5),

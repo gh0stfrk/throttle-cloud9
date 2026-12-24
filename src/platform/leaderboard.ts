@@ -102,13 +102,24 @@ export class LeaderboardStore {
     return entries.length > 0 ? entries[0] : null;
   }
 
-  qualifiesForTop10(trackId: TrackId, mode: RideMode, score: number, finished: boolean): boolean {
-    const entries = this.getEntries(trackId, mode);
-    if (entries.length < MAX_ENTRIES_PER_BOARD) return true;
+  qualifiesForTopN(
+    trackId: TrackId,
+    mode: RideMode,
+    score: number,
+    finished: boolean,
+    limit: number,
+  ): boolean {
+    const cap = Math.max(1, Math.min(MAX_ENTRIES_PER_BOARD, Math.floor(limit)));
+    const entries = this.getEntries(trackId, mode).slice(0, cap);
+    if (entries.length < cap) return true;
     const worst = entries[entries.length - 1];
     if (finished && !worst.finished) return true;
     if (!finished && worst.finished) return false;
     return score > worst.score;
+  }
+
+  qualifiesForTop10(trackId: TrackId, mode: RideMode, score: number, finished: boolean): boolean {
+    return this.qualifiesForTopN(trackId, mode, score, finished, MAX_ENTRIES_PER_BOARD);
   }
 
   addEntry(input: AddEntryInput): AddEntryResult {

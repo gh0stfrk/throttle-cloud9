@@ -142,12 +142,13 @@ export class GameView {
     this.updateLandingGuide(snapshot, cam.predictedLanding, cam.airClearanceMeters);
 
     // Apply camera transform with decaying trauma offset & subtle roll
+    const shakeScale = height / DISPLAY.hud.referenceHeight;
     this.worldLayer.pivot.set(cam.x, cam.y);
     this.worldLayer.scale.set(cam.scale, -cam.scale);
     this.worldLayer.rotation = feel.shakeRollRad;
     this.worldLayer.position.set(
-      width * cam.anchorScreenX + feel.shakeX,
-      height * cam.anchorScreenY + feel.shakeY,
+      width * cam.anchorScreenX + feel.shakeX * shakeScale,
+      height * cam.anchorScreenY + feel.shakeY * shakeScale,
     );
 
     this.bikeRig.update(

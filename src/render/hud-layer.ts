@@ -500,7 +500,7 @@ export class HudLayer extends Container {
       const enterT = Math.min(1, t / 0.14);
       const scale = t < 0.14 ? 0.82 + 0.18 * easeOutBack(enterT) : 1;
       p.container.scale.set(scale);
-      p.container.y = p.startY - t * 28;
+      p.container.y = p.startY - t * 28 * this.layoutMetrics.scale;
       p.container.alpha = t > 0.72 ? (1 - t) / 0.28 : 1;
     }
   }
@@ -511,13 +511,15 @@ export class HudLayer extends Container {
     const s = m.scale;
 
     // Top-left score + mode block (frameless)
-    this.modeTrackText.style.fontSize = Math.max(11, Math.round(12 * s));
-    this.scoreValueText.style.fontSize = Math.max(28, Math.round(38 * s));
-    this.scoreUnitText.style.fontSize = Math.max(11, Math.round(13 * s));
+    this.modeTrackText.style.fontSize = Math.max(6, Math.round(12 * s));
+    this.modeTrackText.style.letterSpacing = 2.2 * s;
+    this.scoreValueText.style.fontSize = Math.max(10, Math.round(38 * s));
+    this.scoreUnitText.style.fontSize = Math.max(6, Math.round(13 * s));
+    this.scoreUnitText.style.letterSpacing = 1.6 * s;
 
     const textLeft = m.scoreBlock.x + Math.round(14 * s);
     this.modeTrackText.position.set(textLeft, m.scoreBlock.y);
-    this.scoreValueText.position.set(textLeft - 2, m.scoreBlock.y + Math.round(14 * s));
+    this.scoreValueText.position.set(textLeft - 2 * s, m.scoreBlock.y + Math.round(14 * s));
     this.scoreUnitText.position.set(
       this.scoreValueText.x + this.scoreValueText.width + 6 * s,
       this.scoreValueText.y + Math.round(21 * s),
@@ -534,8 +536,9 @@ export class HudLayer extends Container {
     this.drawProgressTrack(Math.max(0, this.lastCheckpointsPassed));
 
     // Top-right broadcast timer (frameless)
-    this.timerKickerText.style.fontSize = Math.max(10, Math.round(11 * s));
-    this.timerValueText.style.fontSize = Math.max(26, Math.round(34 * s));
+    this.timerKickerText.style.fontSize = Math.max(6, Math.round(11 * s));
+    this.timerKickerText.style.letterSpacing = 2 * s;
+    this.timerValueText.style.fontSize = Math.max(10, Math.round(34 * s));
     this.timerKickerText.position.set(m.safeRight, m.timerBlock.y);
     this.timerValueText.position.set(m.safeRight, m.timerBlock.y + Math.round(15 * s));
     this.drawTimerUnderline(this.lastTimerUrgent ? DISPLAY.palette.pink : DISPLAY.palette.blue);
@@ -576,24 +579,26 @@ export class HudLayer extends Container {
     const endRad = DISPLAY.hud.tachEndDeg * DEG_TO_RAD;
     this.tachBg
       .arc(0, 0, m.tachInnerRadius - 6 * s, startRad, endRad)
-      .stroke({ color: DISPLAY.palette.blue, width: 1.5, alpha: 0.32 });
+      .stroke({ color: DISPLAY.palette.blue, width: Math.max(1, 1.5 * s), alpha: 0.32 });
 
     // Shift-light housing above top crown of the arc
     this.drawShiftLightsBg();
 
     // Speed readout centered cleanly in arc cavity
-    this.speedValueText.style.fontSize = Math.max(44, Math.round(64 * s));
-    this.speedUnitText.style.fontSize = Math.max(10, Math.round(12 * s));
+    this.speedValueText.style.fontSize = Math.max(14, Math.round(64 * s));
+    this.speedUnitText.style.fontSize = Math.max(6, Math.round(12 * s));
+    this.speedUnitText.style.letterSpacing = 2.8 * s;
     this.speedValueText.position.set(-4 * s, -4 * s);
     this.speedUnitText.position.set(-4 * s, Math.round(30 * s));
 
     // Contextual status pill below KM/H
-    this.statusPillText.style.fontSize = Math.max(10, Math.round(11 * s));
+    this.statusPillText.style.fontSize = Math.max(6, Math.round(11 * s));
+    this.statusPillText.style.letterSpacing = 1.6 * s;
     this.statusPillContainer.position.set(-4 * s, Math.round(56 * s));
 
     // Skewed gear badge in the lower-right open mouth of the arc
     this.gearContainer.position.set(m.gearCenterX, m.gearCenterY);
-    this.gearValueText.style.fontSize = Math.max(24, Math.round(34 * s));
+    this.gearValueText.style.fontSize = Math.max(10, Math.round(34 * s));
     this.drawGearBadge(this.lastGearRedline, this.lastStalledState);
 
     // Force live arc redraw after resize
@@ -605,8 +610,9 @@ export class HudLayer extends Container {
     this.debugPanel
       .rect(m.debugBlock.x, m.debugBlock.y, m.debugBlock.width, m.debugBlock.height)
       .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.86 })
-      .stroke({ color: DISPLAY.palette.blue, width: 1.2, alpha: 0.55 });
-    this.debugText.position.set(m.debugBlock.x + 12, m.debugBlock.y + 10);
+      .stroke({ color: DISPLAY.palette.blue, width: Math.max(1, 1.2 * s), alpha: 0.55 });
+    this.debugText.style.fontSize = Math.max(6, Math.round(11 * s));
+    this.debugText.position.set(m.debugBlock.x + 12 * s, m.debugBlock.y + 10 * s);
   }
 
   private drawScoreAccent(color: number): void {
@@ -830,9 +836,11 @@ export class HudLayer extends Container {
     this.speedLinesContainer.visible = intensity > 0.01;
     if (intensity <= 0.01) return;
 
+    const lineScale = this.layoutMetrics.scale;
     for (const line of this.speedLines) {
-      line.xOffset -= (line.speed * (0.6 + intensity * 0.8) * dtSeconds) / Math.max(600, width);
+      line.xOffset -= (line.speed * lineScale * (0.6 + intensity * 0.8) * dtSeconds) / Math.max(300, width);
       if (line.xOffset < -0.2) line.xOffset += 1.3;
+      line.graphics.scale.set(lineScale, lineScale);
       line.graphics.position.set(line.xOffset * width, line.yFraction * height);
       line.graphics.alpha = intensity * 0.34;
     }
@@ -848,11 +856,11 @@ export class HudLayer extends Container {
       style: {
         fill: DISPLAY.palette.white,
         fontFamily: DISPLAY.fonts.display,
-        fontSize: Math.max(18, Math.round(24 * s)),
+        fontSize: Math.max(8, Math.round(24 * s)),
         fontWeight: '700',
         fontStyle: 'italic',
-        letterSpacing: 2,
-        padding: 8,
+        letterSpacing: 2 * s,
+        padding: Math.round(8 * s),
       },
     });
     titleText.anchor.set(0, 0.5);
@@ -862,9 +870,9 @@ export class HudLayer extends Container {
       style: {
         fill: accent,
         fontFamily: DISPLAY.fonts.mono,
-        fontSize: Math.max(14, Math.round(18 * s)),
+        fontSize: Math.max(7, Math.round(18 * s)),
         fontWeight: '700',
-        padding: 6,
+        padding: Math.round(6 * s),
       },
     });
     deltaText.anchor.set(0, 0.5);
@@ -889,7 +897,7 @@ export class HudLayer extends Container {
       -halfW - skew, halfH,
     ])
       .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.88 })
-      .stroke({ color: accent, width: 1.5, alpha: 0.78 });
+      .stroke({ color: accent, width: Math.max(1, 1.5 * s), alpha: 0.78 });
 
     // Left slanted accent slash
     bg.poly([

@@ -107,9 +107,13 @@ export class CameraController {
     const width = Math.max(1, viewportWidth);
     const height = Math.max(1, viewportHeight);
 
+    const proportionalPpm = Math.min(
+      height / CAMERA.visibleMetersHeight,
+      width / CAMERA.minVisibleMetersWidth,
+    );
     const basePixelsPerMeter = Math.max(
       CAMERA.minPixelsPerMeter,
-      Math.min(CAMERA.maxPixelsPerMeter, height / CAMERA.visibleMetersHeight),
+      Math.min(CAMERA.maxPixelsPerMeter, proportionalPpm),
     );
 
     const groundBelowY = courseHeightAt(snapshot.position.x, trackPoints);
