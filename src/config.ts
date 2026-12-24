@@ -74,6 +74,8 @@ export const RIDER = {
   rookieAirLeanThresholdRad: 0.55,
   rookieClutchEngageSpeed: 3,
   rookieClutchMinimum: 0.12,
+  rookieThrottleClutchMax: 1,
+  rookieLaunchRpm: 6000,
 } as const;
 
 export const BRAKES = {

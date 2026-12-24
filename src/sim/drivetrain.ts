@@ -28,21 +28,33 @@ export function calculateDrivetrain(input: DrivetrainInput): DrivetrainOutput {
   const totalRatio = gearRatio * GEARBOX.finalDrive;
   const engineAngularVelocity = input.rpm * (Math.PI * 2 / 60);
   const motorSpeed = -engineAngularVelocity / totalRatio;
+  const throttle = clamp(input.throttle, 0, 1);
   const clutchEngagement = input.mode === 'rookie'
-    ? Math.min(1, Math.max(RIDER.rookieClutchMinimum, Math.abs(input.vehicleSpeed) / RIDER.rookieClutchEngageSpeed))
+    ? Math.min(
+      1,
+      Math.max(
+        RIDER.rookieClutchMinimum,
+        Math.abs(input.vehicleSpeed) / RIDER.rookieClutchEngageSpeed,
+        throttle * RIDER.rookieThrottleClutchMax,
+      ),
+    )
     : 1 - clamp(input.clutch, 0, 1);
   const coupledEngineSpeed = -input.rearWheelAngularVelocity * totalRatio;
   const speedDifference = engineAngularVelocity - coupledEngineSpeed;
   const clutchCapacity = input.mode === 'rookie' ? ENGINE.rookieClutchCapacityNm : ENGINE.proClutchCapacityNm;
-  const clutchLoadTorque = clamp(
+  const engineTorque = input.limiterActive || input.shiftCutActive
+    ? 0
+    : fullThrottleTorque(input.rpm) * throttle
+      - (ENGINE.engineBrakeBaseNm + input.rpm * ENGINE.engineBrakePerRpmNm) * (1 - throttle);
+  let clutchLoadTorque = clamp(
     speedDifference * ENGINE.clutchSlipGain,
     -clutchCapacity,
     clutchCapacity,
   ) * clutchEngagement;
-  const engineTorque = input.limiterActive || input.shiftCutActive
-    ? 0
-    : fullThrottleTorque(input.rpm) * clamp(input.throttle, 0, 1)
-      - (ENGINE.engineBrakeBaseNm + input.rpm * ENGINE.engineBrakePerRpmNm) * (1 - clamp(input.throttle, 0, 1));
+  // In Rookie mode, prevent the auto-clutch from lugging the engine below launch RPM on hill starts
+  if (input.mode === 'rookie' && throttle > 0.05 && input.rpm < RIDER.rookieLaunchRpm && engineTorque > 0) {
+    clutchLoadTorque = Math.min(clutchLoadTorque, engineTorque * 0.55);
+  }
   const locked = clutchEngagement >= 0.995
     && Math.abs(speedDifference) <= ENGINE.lockedSpeedDifferenceRadPerSecond;
   const maxMotorTorque = input.shiftCutActive || input.limiterActive

@@ -58,4 +58,45 @@ describe('riding', () => {
     const snapshot = ride('rookie', 2, NEUTRAL_INPUT).getSnapshot();
     expect(Math.abs(snapshot.position.x - start)).toBeLessThan(1);
   });
+
+  it('climbs a steep uphill slope from zero momentum in rookie mode (e.g. after respawn)', () => {
+    const simulation = new Simulation('rookie', 'neon-sprint');
+    // Place bike at zero momentum directly on the 28-degree uphill ramp (105,0) -> (120,8)
+    const startX = 110;
+    const startY = 3.8;
+    simulation.bike.frame.setPosition({ x: startX, y: startY } as never);
+    simulation.bike.rearWheel.setPosition({ x: startX - 0.68, y: startY - 0.22 } as never);
+    simulation.bike.frontWheel.setPosition({ x: startX + 0.72, y: startY - 0.22 } as never);
+    simulation.bike.frame.setLinearVelocity({ x: 0, y: 0 } as never);
+    simulation.bike.rearWheel.setLinearVelocity({ x: 0, y: 0 } as never);
+    simulation.bike.frontWheel.setLinearVelocity({ x: 0, y: 0 } as never);
+
+    // Let wheels touch the slope briefly, then hold full throttle for 4 seconds
+    for (let step = 0; step < 30; step += 1) simulation.step(NEUTRAL_INPUT);
+    for (let step = 0; step < 480; step += 1) simulation.step(FULL_THROTTLE);
+
+    const snapshot = simulation.getSnapshot();
+    expect(snapshot.crashed).toBe(false);
+    // Must climb up and past the ramp crest (x = 120) instead of rolling backward
+    expect(snapshot.position.x).toBeGreaterThan(120);
+    expect(snapshot.velocity.x).toBeGreaterThan(3);
+  });
+
+  it('does not apply rookie hill-start auto-clutch to pro mode', () => {
+    const simulation = new Simulation('pro', 'neon-sprint');
+    const startX = 110;
+    const startY = 3.8;
+    simulation.bike.frame.setPosition({ x: startX, y: startY } as never);
+    simulation.bike.rearWheel.setPosition({ x: startX - 0.68, y: startY - 0.22 } as never);
+    simulation.bike.frontWheel.setPosition({ x: startX + 0.72, y: startY - 0.22 } as never);
+    simulation.bike.frame.setLinearVelocity({ x: 0, y: 0 } as never);
+    simulation.bike.rearWheel.setLinearVelocity({ x: 0, y: 0 } as never);
+    simulation.bike.frontWheel.setLinearVelocity({ x: 0, y: 0 } as never);
+
+    for (let step = 0; step < 30; step += 1) simulation.step(NEUTRAL_INPUT);
+    // In Pro mode, dumping full throttle with no clutch launch stalls or fails to climb like Rookie
+    for (let step = 0; step < 240; step += 1) simulation.step(FULL_THROTTLE);
+    const snapshot = simulation.getSnapshot();
+    expect(snapshot.stalled || snapshot.position.x < 115).toBe(true);
+  });
 });
