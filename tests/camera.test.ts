@@ -30,6 +30,9 @@ function makeSnapshot(overrides: Partial<SimulationSnapshot> = {}): SimulationSn
     checkpointsPassed: 0,
     cleanLandings: 0,
     wheelies: 0,
+    nosies: 0,
+    backflips: 0,
+    frontflips: 0,
     crashCount: 0,
     position: { x: 10, y: 0.7 },
     velocity: { x: 0, y: 0 },
@@ -46,6 +49,7 @@ function makeSnapshot(overrides: Partial<SimulationSnapshot> = {}): SimulationSn
     stalled: false,
     crashed: false,
     wheelie: false,
+    nosie: false,
     ...overrides,
   };
 }

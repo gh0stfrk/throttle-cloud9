@@ -136,6 +136,82 @@ describe('points & scoring system', () => {
     expect(breakdown.totalPoints).toBe(0);
     expect(breakdown.grade).toBe('C');
   });
+
+  it('awards stunt points for wheelies, nosies, backflips, and frontflips', () => {
+    const track = getTrack('neon-sprint');
+    const breakdown = computeScoreBreakdown(
+      {
+        mode: 'rookie',
+        maxDistanceMeters: 0,
+        wheelieCount: 1,
+        wheelieSeconds: 1.0,
+        nosieCount: 1,
+        nosieSeconds: 1.0,
+        backflipCount: 2,
+        frontflipCount: 1,
+        cleanLandingCount: 0,
+        cleanLandingComboPoints: 0,
+        checkpointsPassed: 0,
+        crashCount: 0,
+        finished: false,
+        finishTimeSeconds: 10,
+      },
+      track,
+    );
+    // 150 + 80 (wheelie) + 175 + 90 (nosie) + 2*400 (backflips) + 450 (frontflip) = 1745
+    expect(breakdown.stuntPoints).toBe(1745);
+    expect(breakdown.totalPoints).toBe(1745);
+  });
+
+  it('detects backflips and frontflips in Simulation and awards stunt points', () => {
+    // Backflip (+angular velocity)
+    const backSim = new Simulation('rookie', 'neon-sprint');
+    backSim.bike.frame.setPosition({ x: 10, y: 18 } as never);
+    backSim.bike.rearWheel.setPosition({ x: 9.32, y: 17.78 } as never);
+    backSim.bike.frontWheel.setPosition({ x: 10.72, y: 17.78 } as never);
+    backSim.bike.frame.setLinearVelocity({ x: 6, y: 4 } as never);
+    backSim.bike.frame.setAngularVelocity(8.5);
+    let sawBackflip = false;
+    for (let i = 0; i < 140; i += 1) {
+      backSim.step({ ...NEUTRAL_INPUT, lean: 1 });
+      if (backSim.events.includes('backflip')) sawBackflip = true;
+    }
+    expect(sawBackflip).toBe(true);
+    expect(backSim.getSnapshot().backflips).toBeGreaterThanOrEqual(1);
+    expect(backSim.getSnapshot().scoreBreakdown.stuntPoints).toBeGreaterThanOrEqual(400);
+
+    // Frontflip (-angular velocity)
+    const frontSim = new Simulation('rookie', 'neon-sprint');
+    frontSim.bike.frame.setPosition({ x: 10, y: 18 } as never);
+    frontSim.bike.rearWheel.setPosition({ x: 9.32, y: 17.78 } as never);
+    frontSim.bike.frontWheel.setPosition({ x: 10.72, y: 17.78 } as never);
+    frontSim.bike.frame.setLinearVelocity({ x: 6, y: 4 } as never);
+    frontSim.bike.frame.setAngularVelocity(-8.5);
+    let sawFrontflip = false;
+    for (let i = 0; i < 140; i += 1) {
+      frontSim.step({ ...NEUTRAL_INPUT, lean: -1 });
+      if (frontSim.events.includes('frontflip')) sawFrontflip = true;
+    }
+    expect(sawFrontflip).toBe(true);
+    expect(frontSim.getSnapshot().frontflips).toBeGreaterThanOrEqual(1);
+    expect(frontSim.getSnapshot().scoreBreakdown.stuntPoints).toBeGreaterThanOrEqual(450);
+  });
+
+  it('detects a nosie (front-wheel stoppie) in Simulation and awards stunt points', () => {
+    const sim = new Simulation('rookie', 'neon-sprint');
+    // Build speed on the flat straight, then hard brake + lean forward to lift rear wheel
+    for (let i = 0; i < 200; i += 1) {
+      sim.step({ ...NEUTRAL_INPUT, throttle: 1 });
+    }
+    let sawNosie = false;
+    for (let i = 0; i < 180; i += 1) {
+      sim.step({ ...NEUTRAL_INPUT, brake: 1, lean: -1 });
+      if (sim.events.includes('nosie')) sawNosie = true;
+    }
+    expect(sawNosie).toBe(true);
+    expect(sim.getSnapshot().nosies).toBeGreaterThanOrEqual(1);
+    expect(sim.getSnapshot().scoreBreakdown.stuntPoints).toBeGreaterThanOrEqual(175);
+  });
 });
 
 describe('offline leaderboard store', () => {

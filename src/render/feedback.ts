@@ -80,6 +80,16 @@ export class FeedbackController {
         this.addTrauma(0.22);
         this.triggerSquash(0.93, 1.1, 0.18);
         break;
+      case 'nosie':
+        this.addTrauma(0.22);
+        this.triggerSquash(1.08, 0.94, 0.18);
+        break;
+      case 'backflip':
+      case 'frontflip':
+        this.addTrauma(0.38);
+        this.triggerSquash(0.92, 1.12, 0.2);
+        this.triggerFlash(DISPLAY.palette.amber, 0.2, 0.15);
+        break;
       case 'cleanLanding':
         this.addTrauma(0.46);
         this.triggerSquash(1.22, 0.8, 0.22);

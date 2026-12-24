@@ -110,6 +110,9 @@ export class GameView {
           this.spawnBurst(frontWheelPos.x, frontWheelPos.y - 0.25, 6, DISPLAY.palette.white);
         } else if (event === 'cleanLanding') {
           this.spawnBurst(snapshot.position.x, snapshot.position.y - 0.3, 12, DISPLAY.palette.amber);
+        } else if (event === 'backflip' || event === 'frontflip') {
+          this.spawnBurst(snapshot.position.x, snapshot.position.y, 14, DISPLAY.palette.amber);
+          this.spawnBurst(snapshot.position.x, snapshot.position.y, 8, DISPLAY.palette.blue);
         } else if (event === 'checkpoint') {
           this.spawnBurst(snapshot.position.x, snapshot.position.y + 0.6, 10, DISPLAY.palette.blue);
         } else if (event === 'finish') {

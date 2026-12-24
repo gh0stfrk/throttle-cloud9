@@ -664,7 +664,7 @@ export class OverlayUI {
             </div>
             <div class="rl-run-chips">
               <div class="rl-chip">
-                <span class="rl-chip-val">${snap.cleanLandings + snap.wheelies}</span>
+                <span class="rl-chip-val">${snap.cleanLandings + snap.wheelies + snap.nosies + snap.backflips + snap.frontflips}</span>
                 <span class="rl-chip-label">STUNTS</span>
               </div>
               <div class="rl-chip">

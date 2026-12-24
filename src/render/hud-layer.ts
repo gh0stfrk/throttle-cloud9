@@ -94,6 +94,7 @@ export class HudLayer extends Container {
   private lastGearRedline = false;
   private lastStalledState = false;
   private lastWheelieState = false;
+  private lastNosieState = false;
   private lastTimerUrgent = false;
   private lastCheckpointsPassed = -1;
   private elapsedSeconds = 0;
@@ -315,6 +316,12 @@ export class HudLayer extends Container {
         this.spawnCallout('CLEAN LANDING', '+250', DISPLAY.palette.amber, width * 0.5, height * 0.22);
       } else if (event === 'wheelie') {
         this.spawnCallout('WHEELIE', '+150', DISPLAY.palette.blue, width * 0.5, height * 0.22);
+      } else if (event === 'nosie') {
+        this.spawnCallout('NOSIE', '+175', DISPLAY.palette.blue, width * 0.5, height * 0.22);
+      } else if (event === 'backflip') {
+        this.spawnCallout('BACKFLIP', '+400', DISPLAY.palette.amber, width * 0.5, height * 0.20);
+      } else if (event === 'frontflip') {
+        this.spawnCallout('FRONTFLIP', '+450', DISPLAY.palette.amber, width * 0.5, height * 0.20);
       } else if (event === 'checkpoint') {
         this.spawnCallout('CHECKPOINT', '+100', DISPLAY.palette.blue, width * 0.5, height * 0.20);
       } else if (event === 'finish') {
@@ -465,11 +472,16 @@ export class HudLayer extends Container {
       }
     }
 
-    // Contextual status pill (hidden unless stalled or holding a wheelie)
-    if (snapshot.stalled !== this.lastStalledState || snapshot.wheelie !== this.lastWheelieState) {
+    // Contextual status pill (hidden unless stalled or holding a wheelie/nosie)
+    if (
+      snapshot.stalled !== this.lastStalledState
+      || snapshot.wheelie !== this.lastWheelieState
+      || snapshot.nosie !== this.lastNosieState
+    ) {
       this.lastStalledState = snapshot.stalled;
       this.lastWheelieState = snapshot.wheelie;
-      this.updateStatusPill(snapshot.stalled, snapshot.wheelie);
+      this.lastNosieState = snapshot.nosie;
+      this.updateStatusPill(snapshot.stalled, snapshot.wheelie, snapshot.nosie);
     }
 
     // Optional F1 Debug panel
@@ -773,14 +785,14 @@ export class HudLayer extends Container {
     this.gearValueText.position.set(-1, -1);
   }
 
-  private updateStatusPill(stalled: boolean, wheelie: boolean): void {
-    if (!stalled && !wheelie) {
+  private updateStatusPill(stalled: boolean, wheelie: boolean, nosie: boolean): void {
+    if (!stalled && !wheelie && !nosie) {
       this.statusPillContainer.visible = false;
       return;
     }
 
     const s = this.layoutMetrics.scale;
-    const label = stalled ? 'HOLD CLUTCH' : 'WHEELIE';
+    const label = stalled ? 'HOLD CLUTCH' : wheelie ? 'WHEELIE' : 'NOSIE';
     const accent = stalled ? DISPLAY.palette.amber : DISPLAY.palette.blue;
     this.statusPillText.text = label;
     this.statusPillText.style.fill = DISPLAY.palette.nightNavy;

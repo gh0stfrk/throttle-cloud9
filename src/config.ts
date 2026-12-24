@@ -86,6 +86,9 @@ export const BRAKES = {
 export const SKILLS = {
   wheelieSpeedMetersPerSecond: 1.5,
   wheelieDurationSeconds: 0.3,
+  nosieSpeedMetersPerSecond: 1.5,
+  nosieDurationSeconds: 0.3,
+  flipRotationRad: Math.PI * 1.75,
   cleanLandingAirSeconds: 0.35,
   cleanLandingAngleRad: 0.35,
 } as const;
@@ -100,6 +103,10 @@ export const SCORING = {
   pointsPerMeter: 2,
   wheelieTriggerPoints: 150,
   wheeliePointsPerSecond: 80,
+  nosieTriggerPoints: 175,
+  nosiePointsPerSecond: 90,
+  backflipPoints: 400,
+  frontflipPoints: 450,
   cleanLandingPoints: 250,
   cleanLandingComboStep: 75,
   checkpointPoints: 100,

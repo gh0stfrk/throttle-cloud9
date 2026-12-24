@@ -22,6 +22,9 @@ export type SimulationEvent =
   | 'cleanLanding'
   | 'crash'
   | 'wheelie'
+  | 'nosie'
+  | 'backflip'
+  | 'frontflip'
   | 'checkpoint'
   | 'finish'
   | 'timeout';
@@ -41,6 +44,9 @@ export interface SimulationSnapshot {
   checkpointsPassed: number;
   cleanLandings: number;
   wheelies: number;
+  nosies: number;
+  backflips: number;
+  frontflips: number;
   crashCount: number;
   position: { x: number; y: number };
   velocity: { x: number; y: number };
@@ -57,6 +63,7 @@ export interface SimulationSnapshot {
   stalled: boolean;
   crashed: boolean;
   wheelie: boolean;
+  nosie: boolean;
 }
 
 export class Simulation {
@@ -70,6 +77,7 @@ export class Simulation {
   contacts: GroundContactState = { rearWheel: false, frontWheel: false, headOrTorso: false };
   crashed = false;
   wheelie = false;
+  nosie = false;
   simTimeSeconds = 0;
   runStatus: RunStatus = 'racing';
   runTimeSeconds = 0;
@@ -78,7 +86,10 @@ export class Simulation {
   private runStarted = false;
   private clutchEngagement = 1;
   private airTimeSeconds = 0;
+  private airRotationRad = 0;
+  private prevFrameAngle = 0;
   private wheelieTimeSeconds = 0;
+  private nosieTimeSeconds = 0;
   private wasAirborne = false;
   private crashRespawnTimer = 0;
 
@@ -86,6 +97,10 @@ export class Simulation {
   private maxDistanceMeters = 0;
   private wheelieCount = 0;
   private totalWheelieSeconds = 0;
+  private nosieCount = 0;
+  private totalNosieSeconds = 0;
+  private backflipCount = 0;
+  private frontflipCount = 0;
   private cleanLandingCount = 0;
   private cleanLandingStreak = 0;
   private cleanLandingComboPoints = 0;
@@ -196,19 +211,27 @@ export class Simulation {
     this.contacts = { rearWheel: false, frontWheel: false, headOrTorso: false };
     this.crashed = false;
     this.wheelie = false;
+    this.nosie = false;
     this.simTimeSeconds = 0;
     this.runStatus = 'racing';
     this.runStarted = false;
     this.runTimeSeconds = 0;
     this.finishTimeSeconds = 0;
     this.airTimeSeconds = 0;
+    this.airRotationRad = 0;
+    this.prevFrameAngle = 0;
     this.wheelieTimeSeconds = 0;
+    this.nosieTimeSeconds = 0;
     this.wasAirborne = false;
     this.crashRespawnTimer = 0;
     this.clutchEngagement = 1;
     this.maxDistanceMeters = 0;
     this.wheelieCount = 0;
     this.totalWheelieSeconds = 0;
+    this.nosieCount = 0;
+    this.totalNosieSeconds = 0;
+    this.backflipCount = 0;
+    this.frontflipCount = 0;
     this.cleanLandingCount = 0;
     this.cleanLandingStreak = 0;
     this.cleanLandingComboPoints = 0;
@@ -242,6 +265,10 @@ export class Simulation {
         maxDistanceMeters: this.maxDistanceMeters,
         wheelieCount: this.wheelieCount,
         wheelieSeconds: this.totalWheelieSeconds,
+        nosieCount: this.nosieCount,
+        nosieSeconds: this.totalNosieSeconds,
+        backflipCount: this.backflipCount,
+        frontflipCount: this.frontflipCount,
         cleanLandingCount: this.cleanLandingCount,
         cleanLandingComboPoints: this.cleanLandingComboPoints,
         checkpointsPassed: this.checkpointsPassed,
@@ -270,6 +297,9 @@ export class Simulation {
       checkpointsPassed: this.checkpointsPassed,
       cleanLandings: this.cleanLandingCount,
       wheelies: this.wheelieCount,
+      nosies: this.nosieCount,
+      backflips: this.backflipCount,
+      frontflips: this.frontflipCount,
       crashCount: this.crashCount,
       position: { x: position.x, y: position.y },
       velocity: { x: velocity.x, y: velocity.y },
@@ -286,6 +316,7 @@ export class Simulation {
       stalled: this.engine.stalled,
       crashed: this.crashed,
       wheelie: this.wheelie,
+      nosie: this.nosie,
     };
   }
 
@@ -322,8 +353,14 @@ export class Simulation {
     const airborne = !this.contacts.rearWheel && !this.contacts.frontWheel;
     const position = this.bike.frame.getPosition();
     const speed = this.bike.frame.getLinearVelocity();
-    const movingFastEnough = Math.hypot(speed.x, speed.y) > SKILLS.wheelieSpeedMetersPerSecond;
+    const linearSpeed = Math.hypot(speed.x, speed.y);
+    const frameAngle = this.bike.frame.getAngle();
+    const angleDelta = wrapAngle(frameAngle - this.prevFrameAngle);
+    this.prevFrameAngle = frameAngle;
+
+    const movingFastEnough = linearSpeed > SKILLS.wheelieSpeedMetersPerSecond;
     const isWheelie = this.runStatus === 'racing'
+      && !this.crashed
       && this.contacts.rearWheel
       && !this.contacts.frontWheel
       && movingFastEnough;
@@ -338,10 +375,41 @@ export class Simulation {
     }
     this.wheelie = wheelieNow;
 
-    if (airborne) this.airTimeSeconds += PHYSICS.stepSeconds;
+    const isNosie = this.runStatus === 'racing'
+      && !this.crashed
+      && this.contacts.frontWheel
+      && !this.contacts.rearWheel
+      && linearSpeed > SKILLS.nosieSpeedMetersPerSecond;
+    this.nosieTimeSeconds = isNosie ? this.nosieTimeSeconds + PHYSICS.stepSeconds : 0;
+    const nosieNow = this.nosieTimeSeconds >= SKILLS.nosieDurationSeconds;
+    if (nosieNow && !this.nosie) {
+      this.events.push('nosie');
+      this.nosieCount += 1;
+    }
+    if (nosieNow) {
+      this.totalNosieSeconds += PHYSICS.stepSeconds;
+    }
+    this.nosie = nosieNow;
+
+    if (airborne) {
+      this.airTimeSeconds += PHYSICS.stepSeconds;
+      if (this.runStatus === 'racing' && !this.crashed) {
+        this.airRotationRad += angleDelta;
+        while (this.airRotationRad >= SKILLS.flipRotationRad) {
+          this.airRotationRad -= Math.PI * 2;
+          this.backflipCount += 1;
+          this.events.push('backflip');
+        }
+        while (this.airRotationRad <= -SKILLS.flipRotationRad) {
+          this.airRotationRad += Math.PI * 2;
+          this.frontflipCount += 1;
+          this.events.push('frontflip');
+        }
+      }
+    }
     if (this.wasAirborne && !airborne) {
       this.events.push('landing');
-      const pitch = wrapAngle(this.bike.frame.getAngle() - courseSlopeAt(position.x, this.track.points));
+      const pitch = wrapAngle(frameAngle - courseSlopeAt(position.x, this.track.points));
       if (
         this.runStatus === 'racing'
         && this.airTimeSeconds > SKILLS.cleanLandingAirSeconds
@@ -353,6 +421,7 @@ export class Simulation {
         this.cleanLandingStreak += 1;
       }
       this.airTimeSeconds = 0;
+      this.airRotationRad = 0;
     }
     this.wasAirborne = airborne;
 
@@ -424,8 +493,12 @@ export class Simulation {
     this.gearbox = createGearboxState();
     this.crashed = false;
     this.wheelie = false;
+    this.nosie = false;
     this.airTimeSeconds = 0;
+    this.airRotationRad = 0;
+    this.prevFrameAngle = 0;
     this.wheelieTimeSeconds = 0;
+    this.nosieTimeSeconds = 0;
     this.wasAirborne = false;
     this.crashRespawnTimer = 0;
     this.contacts = { rearWheel: false, frontWheel: false, headOrTorso: false };

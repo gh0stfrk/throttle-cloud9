@@ -9,6 +9,10 @@ export interface ScoreStats {
   readonly maxDistanceMeters: number;
   readonly wheelieCount: number;
   readonly wheelieSeconds: number;
+  readonly nosieCount?: number;
+  readonly nosieSeconds?: number;
+  readonly backflipCount?: number;
+  readonly frontflipCount?: number;
   readonly cleanLandingCount: number;
   readonly cleanLandingComboPoints: number;
   readonly checkpointsPassed: number;
@@ -39,9 +43,15 @@ export function computeScoreBreakdown(stats: ScoreStats, track: TrackDefinition)
   const wheeliePoints =
     stats.wheelieCount * SCORING.wheelieTriggerPoints
     + Math.round(stats.wheelieSeconds * SCORING.wheeliePointsPerSecond);
+  const nosiePoints =
+    (stats.nosieCount ?? 0) * SCORING.nosieTriggerPoints
+    + Math.round((stats.nosieSeconds ?? 0) * SCORING.nosiePointsPerSecond);
+  const flipPoints =
+    (stats.backflipCount ?? 0) * SCORING.backflipPoints
+    + (stats.frontflipCount ?? 0) * SCORING.frontflipPoints;
   const cleanLandingPoints =
     stats.cleanLandingCount * SCORING.cleanLandingPoints + stats.cleanLandingComboPoints;
-  const stuntPoints = wheeliePoints + cleanLandingPoints;
+  const stuntPoints = wheeliePoints + nosiePoints + flipPoints + cleanLandingPoints;
 
   const checkpointPoints = stats.checkpointsPassed * SCORING.checkpointPoints;
   const completionBonus = stats.finished ? SCORING.completionBonus : 0;
