@@ -63,6 +63,7 @@ export const GEARBOX = {
   ratios: [2.65, 1.95, 1.55, 1.3, 1.12, 1] as const,
   finalDrive: 8.6,
   shiftCutSeconds: 0.11,
+  minClutchToShift: 0.5,
   rookieShiftUpRpm: 11000,
   rookieShiftDownRpm: 4300,
 } as const;

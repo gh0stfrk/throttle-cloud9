@@ -18,6 +18,7 @@ import { computeScoreBreakdown, type ScoreBreakdown } from './scoring';
 
 export type SimulationEvent =
   | 'shift'
+  | 'shiftBlocked'
   | 'landing'
   | 'cleanLanding'
   | 'crash'
@@ -143,12 +144,14 @@ export class Simulation {
     const gearChange = stepGearbox(this.gearbox, {
       mode: this.mode,
       rpm: this.engine.rpm,
+      clutch: input.clutch,
       shiftUp: input.shiftUp,
       shiftDown: input.shiftDown,
       deltaSeconds: dt,
     });
     this.gearbox = gearChange.state;
     if (gearChange.shifted) this.events.push('shift');
+    else if (gearChange.blockedByClutch) this.events.push('shiftBlocked');
 
     const position = this.bike.frame.getPosition();
     const velocity = this.bike.frame.getLinearVelocity();

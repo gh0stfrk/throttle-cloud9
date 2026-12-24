@@ -72,6 +72,9 @@ export class FeedbackController {
         this.addTrauma(0.14);
         this.triggerSquash(1.09, 0.93, 0.16);
         break;
+      case 'shiftBlocked':
+        this.addTrauma(0.08);
+        break;
       case 'landing':
         this.addTrauma(0.36);
         this.triggerSquash(1.18, 0.84, 0.2);

@@ -98,6 +98,7 @@ export class HudLayer extends Container {
   private lastTimerUrgent = false;
   private lastCheckpointsPassed = -1;
   private elapsedSeconds = 0;
+  private lastClutchHintTime = -10;
 
   constructor(track: TrackDefinition, assets: GameAssets) {
     super();
@@ -328,6 +329,11 @@ export class HudLayer extends Container {
         this.spawnCallout('FINISH', 'LOCKED', DISPLAY.palette.amber, width * 0.5, height * 0.24);
       } else if (event === 'timeout') {
         this.spawnCallout('TIME UP', 'DNF', DISPLAY.palette.pink, width * 0.5, height * 0.24);
+      } else if (event === 'shiftBlocked') {
+        if (this.elapsedSeconds - this.lastClutchHintTime >= 0.7) {
+          this.lastClutchHintTime = this.elapsedSeconds;
+          this.spawnCallout('HOLD CLUTCH', 'TO SHIFT', DISPLAY.palette.amber, width * 0.5, height * 0.26);
+        }
       } else if (event === 'crash') {
         this.spawnCallout('CRASH', 'RESPAWN', DISPLAY.palette.pink, width * 0.5, height * 0.24);
       }

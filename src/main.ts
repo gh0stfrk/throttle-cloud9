@@ -305,6 +305,8 @@ async function startGame(): Promise<void> {
             pan: lastInput.lean * 0.1,
           });
           inputController.updateRumble(lastInput, simulation.engine.rpm, [event]);
+        } else if (event === 'shiftBlocked') {
+          audio.trigger('uiBack', { intensity: 0.75 });
         } else if (event === 'wheelie' || event === 'nosie') {
           audio.trigger('wheelie', { pan: lastInput.lean * 0.12 });
         } else if (event === 'backflip' || event === 'frontflip') {

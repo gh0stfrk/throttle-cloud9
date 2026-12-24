@@ -9,6 +9,7 @@ export interface GearboxState {
 export interface GearboxInput {
   mode: RideMode;
   rpm: number;
+  clutch: number;
   shiftUp: boolean;
   shiftDown: boolean;
   deltaSeconds: number;
@@ -17,6 +18,7 @@ export interface GearboxInput {
 export interface GearboxStep {
   state: GearboxState;
   shifted: boolean;
+  blockedByClutch: boolean;
 }
 
 export function createGearboxState(gear = 1): GearboxState {
@@ -29,15 +31,25 @@ export function createGearboxState(gear = 1): GearboxState {
 export function stepGearbox(state: GearboxState, input: GearboxInput): GearboxStep {
   const remaining = Math.max(0, state.shiftCutRemainingSeconds - input.deltaSeconds);
   let targetGear = state.gear;
+  let blockedByClutch = false;
 
   if (remaining === 0) {
     if (input.mode === 'rookie') {
       if (input.rpm >= GEARBOX.rookieShiftUpRpm && state.gear < GEARBOX.ratios.length) targetGear += 1;
       else if (input.rpm <= GEARBOX.rookieShiftDownRpm && state.gear > 1) targetGear -= 1;
-    } else if (input.shiftUp && state.gear < GEARBOX.ratios.length) {
-      targetGear += 1;
-    } else if (input.shiftDown && state.gear > 1) {
-      targetGear -= 1;
+    } else {
+      const wantsShiftUp = input.shiftUp && state.gear < GEARBOX.ratios.length;
+      const wantsShiftDown = input.shiftDown && state.gear > 1;
+      const clutchPulled = input.clutch >= GEARBOX.minClutchToShift;
+      if (wantsShiftUp || wantsShiftDown) {
+        if (!clutchPulled) {
+          blockedByClutch = true;
+        } else if (wantsShiftUp) {
+          targetGear += 1;
+        } else if (wantsShiftDown) {
+          targetGear -= 1;
+        }
+      }
     }
   }
 
@@ -48,6 +60,7 @@ export function stepGearbox(state: GearboxState, input: GearboxInput): GearboxSt
       shiftCutRemainingSeconds: shifted ? GEARBOX.shiftCutSeconds : remaining,
     },
     shifted,
+    blockedByClutch,
   };
 }
 
