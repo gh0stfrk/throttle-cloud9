@@ -2204,3 +2204,28 @@ canvas {
   border: 2px solid #00aeef;
   box-shadow: 0 0 8px rgba(0, 174, 239, 0.7);
 }
+
+/* ─── Pause: exit to demo + quick bar second-screen button ─── */
+
+.rl-pause-item.rl-pause-demo {
+  margin-top: 4px;
+  border-color: rgba(255, 49, 140, 0.4);
+  color: #ffd2e6;
+}
+
+.rl-pause-item.rl-pause-demo.rl-focused,
+.rl-pause-item.rl-pause-demo:hover {
+  border-color: rgba(255, 49, 140, 0.85);
+  box-shadow: 0 0 18px rgba(255, 49, 140, 0.3);
+}
+
+.rl-mini-icon {
+  width: 16px;
+  height: 13px;
+  flex: none;
+  margin-left: 4px;
+}
+
+.rl-mini-trigger-screen {
+  padding-left: 8px;
+}

@@ -35,9 +35,12 @@ A fan walks up to an event booth, picks up a controller, and races a motorcycle 
 | Clutch (hold) | A | Space | Pro |
 | Boost | B | F | Pro |
 | Confirm in menus | A | Enter | Both |
+| Pause / resume (pause menu also has Exit to demo) | View | Esc | Both |
 | Volume | Pause menu: VOLUME row, D-pad left/right | - / = (or the volume slider in the bottom bar) | Both |
 
 While the bike waits on the start line, these riding controls show under the track name for the device the player last used. They fade out slowly once the rider moves off.
+
+A second-screen live leaderboard (`leaderboard.html`, opened from the 2ND SCREEN button) rotates through one tab per track, showing the Auto and Manual top 5 side by side, for a booth TV.
 
 ## Look
 

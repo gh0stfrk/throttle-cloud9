@@ -9,6 +9,7 @@ export type GamepadAction =
   | 'mode'
   | 'tracks'
   | 'leaderboard'
+  | 'pause'
   | 'mute'
   | 'prevTab'
   | 'nextTab'
@@ -35,7 +36,7 @@ const EDGE_BUTTON_MAP: readonly { readonly index: number; readonly action: Gamep
   { index: GAMEPAD.buttons.restart, action: 'restart' },
   { index: GAMEPAD.buttons.mode, action: 'mode' },
   { index: GAMEPAD.buttons.tracks, action: 'tracks' },
-  { index: GAMEPAD.buttons.leaderboard, action: 'leaderboard' },
+  { index: GAMEPAD.buttons.pause, action: 'pause' },
   { index: GAMEPAD.buttons.mute, action: 'mute' },
   { index: GAMEPAD.buttons.shiftDown, action: 'prevTab' },
   { index: GAMEPAD.buttons.shiftUp, action: 'nextTab' },

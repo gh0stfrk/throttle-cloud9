@@ -1,6 +1,6 @@
 import brandLogoUrl from '../assets/svg/brand-logo.svg';
 import { DETAILED_SPONSORS, SPONSORS } from '../assets/manifest';
-import { getModeLabel, VOLUME } from '../config';
+import { getModeLabel, SECOND_SCREEN, VOLUME } from '../config';
 import { clampVolume, formatVolume, stepVolume } from '../audio/volume';
 import { getTrack, TRACKS, type TrackId } from '../sim/course';
 import type { RideMode } from '../sim/input';
@@ -68,7 +68,7 @@ const ATTRACT_KEYBOARD_ICON = `
 `;
 
 type ResultsActionId = 'tagInput' | 'save' | 'restart' | 'next' | 'tracks';
-type PauseActionId = 'resume' | 'restart' | 'mode' | 'tracks' | 'leaderboard' | 'mute' | 'volume';
+type PauseActionId = 'resume' | 'restart' | 'mode' | 'tracks' | 'leaderboard' | 'mute' | 'volume' | 'demo';
 type DuplicatePromptActionId = 'confirm' | 'renameInput' | 'rename' | 'cancel';
 type OskTargetId = 'results-tag' | 'dup-rename' | 'clear-all';
 
@@ -101,6 +101,8 @@ export interface OverlayCallbacks {
   onClose: () => void;
   onWakeFromAttract?: () => void;
   onToggleMute?: () => boolean;
+  /** Leave the run and return to the booth attract (demo) screen. */
+  onExitToDemo?: () => void;
   /** Sets the master volume (0..1); returns the applied level and whether sound is muted afterwards. */
   onChangeVolume?: (level: number) => { level: number; muted: boolean };
   onUiCue?: (cue: 'uiNav' | 'uiConfirm' | 'uiBack' | 'uiMode') => void;
@@ -174,6 +176,7 @@ export class OverlayUI {
         if (this.screen === 'pause') this.close();
         else this.openPause(this.activeTrackId, this.activeMode);
       }
+      if (target.dataset.action === 'second-screen') this.openSecondScreen();
       if (target.dataset.action === 'tracks') this.openTracks(this.activeTrackId, this.activeMode);
       if (target.dataset.action === 'leaderboard') this.openLeaderboard(this.activeTrackId, this.activeMode);
       if (target.dataset.action === 'restart') {
@@ -282,6 +285,13 @@ export class OverlayUI {
   /** Steps the volume by whole steps (+1 louder, -1 quieter), as the -/= keys do. */
   nudgeVolume(steps: number): void {
     this.changeVolume(stepVolume(this.volumeLevel, steps));
+  }
+
+  /** Opens (or focuses) the live leaderboard window for a second monitor or booth TV. */
+  private openSecondScreen(): void {
+    const url = `${import.meta.env.BASE_URL}leaderboard.html`;
+    const win = window.open(url, SECOND_SCREEN.windowName, SECOND_SCREEN.windowFeatures);
+    win?.focus();
   }
 
   private changeVolume(level: number): void {
@@ -483,6 +493,20 @@ export class OverlayUI {
       return this.handleOskAction(action);
     }
     let handled = false;
+    if (action === 'pause') {
+      // Controller View button: resume from pause, or step back to pause from Tracks / Top 5.
+      if (this.screen === 'pause') {
+        this.close();
+        this.callbacks.onUiCue?.('uiBack');
+        return true;
+      }
+      if (this.screen === 'tracks' || this.screen === 'leaderboard') {
+        this.openPause(this.activeTrackId, this.activeMode);
+        this.callbacks.onUiCue?.('uiNav');
+        return true;
+      }
+      return false;
+    }
     if (this.screen === 'pause') handled = this.handlePauseAction(action);
     else if (this.screen === 'tracks') handled = this.handleTracksAction(action);
     else if (this.screen === 'leaderboard') handled = this.handleLeaderboardAction(action);
@@ -499,22 +523,29 @@ export class OverlayUI {
 
   private renderQuickBar(): void {
     const tracksKey = this.keyHint('T', 'START');
-    const boardKey = this.keyHint('L', 'VIEW');
+    // Controller players reach Top 5 from the pause menu (View is pause now).
+    const boardKey = this.keyHint('L', '');
     const soundKey = this.keyHint('U', 'R3');
     const soundLabel = this.audioMuted ? 'MUTED' : 'SFX';
-    const pauseTrigger = this.inputDevice === 'keyboard'
-      ? `<button type="button" class="rl-mini-trigger" data-action="pause"><span class="rl-keycap">ESC</span><span>PAUSE</span></button>`
-      : '';
+    const pauseKey = this.keyHint('ESC', 'VIEW');
+    const boardCap = boardKey ? `<span class="rl-keycap">${boardKey}</span>` : '';
     this.quickBarButtons.innerHTML = `
-      ${pauseTrigger}
+      <button type="button" class="rl-mini-trigger" data-action="pause"><span class="rl-keycap">${pauseKey}</span><span>PAUSE</span></button>
       <button type="button" class="rl-mini-trigger" data-action="tracks"><span class="rl-keycap">${tracksKey}</span><span>TRACKS</span></button>
-      <button type="button" class="rl-mini-trigger" data-action="leaderboard"><span class="rl-keycap">${boardKey}</span><span>BOARD</span></button>
+      <button type="button" class="rl-mini-trigger" data-action="leaderboard">${boardCap}<span>BOARD</span></button>
+      <button type="button" class="rl-mini-trigger rl-mini-trigger-screen" data-action="second-screen" title="Open the live leaderboard on a second screen">
+        <svg class="rl-mini-icon" viewBox="0 0 20 16" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="13" height="9" rx="1.5" stroke="currentColor" stroke-width="1.5" />
+          <rect x="6" y="5" width="13" height="9" rx="1.5" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+        <span>2ND SCREEN</span>
+      </button>
       <button type="button" class="rl-mini-trigger ${this.audioMuted ? 'is-muted' : ''}" data-action="mute"><span class="rl-keycap">${soundKey}</span><span>${soundLabel}</span></button>
     `;
   }
 
   private handlePauseAction(action: GamepadAction): boolean {
-    const actions: PauseActionId[] = ['resume', 'restart', 'mode', 'tracks', 'leaderboard', 'mute', 'volume'];
+    const actions: PauseActionId[] = ['resume', 'restart', 'mode', 'tracks', 'leaderboard', 'mute', 'volume', 'demo'];
     if (this.focusedPauseAction === 'volume' && (action === 'navLeft' || action === 'navRight')) {
       this.changeVolume(stepVolume(this.volumeLevel, action === 'navRight' ? 1 : -1));
       return true;
@@ -573,6 +604,9 @@ export class OverlayUI {
       this.openLeaderboard(this.activeTrackId, this.activeMode);
     } else if (actionId === 'mute' && this.callbacks.onToggleMute) {
       this.setAudioMuted(this.callbacks.onToggleMute());
+    } else if (actionId === 'demo') {
+      this.close();
+      this.callbacks.onExitToDemo?.();
     }
   }
 
@@ -587,11 +621,11 @@ export class OverlayUI {
     const modeLabel = getModeLabel(this.activeMode);
     const soundState = this.audioMuted ? 'MUTED' : 'ON';
     const items: Array<{ id: PauseActionId; label: string; hint: string; primary?: boolean }> = [
-      { id: 'resume', label: 'RESUME RACE', hint: this.keyHint('ESC', 'B'), primary: true },
+      { id: 'resume', label: 'RESUME RACE', hint: this.keyHint('ESC', 'B / VIEW'), primary: true },
       { id: 'restart', label: 'RESTART RUN', hint: this.keyHint('R', 'X') },
       { id: 'mode', label: `RIDE MODE · ${modeLabel}`, hint: this.keyHint('M', 'Y') },
       { id: 'tracks', label: 'RACE TRACKS', hint: this.keyHint('T', 'START') },
-      { id: 'leaderboard', label: `TOP ${LEADERBOARD_DISPLAY_LIMIT} STANDINGS`, hint: this.keyHint('L', 'VIEW') },
+      { id: 'leaderboard', label: `TOP ${LEADERBOARD_DISPLAY_LIMIT} STANDINGS`, hint: this.keyHint('L', '') },
       { id: 'mute', label: `SOUND · ${soundState}`, hint: this.keyHint('U', 'R3') },
     ];
 
@@ -616,9 +650,19 @@ export class OverlayUI {
         data-pause-action="${item.id}"
       >
         <span class="rl-pause-item-label">${item.label}</span>
-        <span class="rl-btn-key">${item.hint}</span>
+        ${item.hint ? `<span class="rl-btn-key">${item.hint}</span>` : ''}
       </button>
     `).join('');
+
+    const demoHtml = `
+      <button
+        type="button"
+        class="rl-pause-item rl-pause-demo ${this.focusedPauseAction === 'demo' ? 'rl-focused' : ''}"
+        data-pause-action="demo"
+      >
+        <span class="rl-pause-item-label">EXIT TO DEMO SCREEN</span>
+      </button>
+    `;
 
     this.modalBackdrop.classList.remove('hidden');
     this.modalBackdrop.innerHTML = `
@@ -636,7 +680,7 @@ export class OverlayUI {
             <button type="button" class="rl-close-btn" data-close>RESUME <span class="rl-btn-key">${this.keyHint('ESC', 'B')}</span></button>
           </div>
         </div>
-        <div class="rl-pause-menu">${buttonsHtml}${volumeHtml}</div>
+        <div class="rl-pause-menu">${buttonsHtml}${volumeHtml}${demoHtml}</div>
         <div class="rl-modal-hints">
           <span><kbd>${this.keyHint('↑ / ↓', 'D-PAD')}</kbd> MOVE</span>
           <span><kbd>${this.keyHint('ENTER', 'A')}</kbd> SELECT</span>

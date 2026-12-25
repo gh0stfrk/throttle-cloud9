@@ -253,7 +253,7 @@ export const GAMEPAD = {
     shiftUp: 5,     // RB / R1 (Next tab in menus)
     brake: 6,       // LT / L2
     throttle: 7,    // RT / R2
-    leaderboard: 8, // View / Back / Select (Toggle Leaderboard)
+    pause: 8,       // View / Back / Select (Pause menu: open / resume)
     tracks: 9,      // Menu / Start (Toggle Tracks menu)
     mute: 11,       // R3 / Right Stick Click (Toggle SFX mute)
     dpadUp: 12,
@@ -382,4 +382,15 @@ export const VOLUME = {
   /** One press of left/right (pause menu) or -/= (keyboard) moves the volume by this much. */
   step: 0.1,
   storageKey: 'throttle.volume',
+} as const;
+
+/** Second-screen leaderboard (leaderboard.html) for a booth TV or second monitor. */
+export const SECOND_SCREEN = {
+  /** Seconds each track tab stays up before rotating to the next. */
+  rotateSeconds: 10,
+  /** Entries listed per mode on each tab. */
+  rows: 5,
+  /** Window name, so the button focuses an already-open board instead of opening another. */
+  windowName: 'throttle-second-screen',
+  windowFeatures: 'popup,width=1280,height=720',
 } as const;

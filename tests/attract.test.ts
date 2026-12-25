@@ -78,4 +78,24 @@ describe('computeAttractPilotInput (deterministic demo rider)', () => {
       expect(Number.isFinite(endSnap.position.y)).toBe(true);
     }
   });
+
+  it('does not wake from the button that chose Exit to demo until it is released', () => {
+    const attract = new AttractController(false);
+    // Player presses A on EXIT TO DEMO SCREEN: attract starts while A is still held.
+    attract.enterAttract();
+    expect(attract.canWake(true)).toBe(false);
+    expect(attract.canWake(true)).toBe(false);
+    expect(attract.isAttractMode).toBe(true);
+    // A released: still no wake on this frame, but now armed.
+    expect(attract.canWake(false)).toBe(false);
+    // Next fresh press wakes as normal.
+    expect(attract.canWake(true)).toBe(true);
+    expect(attract.wakeFromAttract()).toBe(true);
+    expect(attract.canWake(true)).toBe(false);
+  });
+
+  it('lets the first press wake the demo at boot', () => {
+    const attract = new AttractController(true);
+    expect(attract.canWake(true)).toBe(true);
+  });
 });

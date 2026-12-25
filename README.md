@@ -22,6 +22,7 @@ Pick up a controller, twist the throttle, beat the clock.
 - [The game in 30 seconds](#the-game-in-30-seconds)
 - [Quick start](#quick-start)
 - [Controls](#controls)
+- [Second-screen leaderboard](#second-screen-leaderboard)
 - [Repository map](#repository-map)
 - [How the code fits together](#how-the-code-fits-together)
 - [Tests](#tests)
@@ -43,10 +44,11 @@ A fan steps up to the booth, presses any button to wake the live Attract Mode de
 | **Modes & Bikes** | **Auto**: sportbike, automatic gears, hill-start assist, can't stall · **Manual**: cafe racer with `"9"` tank emblem, single-cylinder thumper audio, clutch-gated 6-speed gearbox, can stall, `+25%` score bonus |
 | **Crashes** | The rider's head or torso touches the ground. The bike respawns at the last checkpoint and the clock keeps running |
 | **Score** | Distance, stunts (**wheelies, nosies/stoppies, backflips, frontflips**, and clean-landing combos), checkpoints, finish/speed/par/zero-crash/Manual bonuses, and crash penalties — graded **S / A / B / C** |
-| **Leaderboard** | **Top 5** per track and mode, saved offline in `localStorage` with up to **10-character** player names, duplicate-name score confirmation/rename popup, and a `DELETE`-confirmed **Clear All** reset |
-| **Booth Attract Mode** | Boots into a live autopilot demo cycling all 3 tracks with `TIME TO BEAT`, `OFFICIAL EVENT SPONSORS`, dual controller/keyboard readiness badges, and automatic **15 s** inactivity return |
+| **Leaderboard** | **Top 5** per track and mode, saved offline in `localStorage` with up to **10-character** player names, duplicate-name score confirmation/rename popup, a `DELETE`-confirmed **Clear All** reset, and a glass **second-screen live board** that rotates through track tabs (Auto + Manual) |
+| **Booth Attract Mode** | Boots into a live autopilot demo cycling all 3 tracks with `TIME TO BEAT`, `OFFICIAL EVENT SPONSORS`, controller/keyboard readiness icons, automatic **15 s** inactivity return, and an **Exit to demo** option in the pause menu |
+| **Start-line onboarding** | While the bike waits on the line, the track name shows huge in the background with the riding controls for the player's last-used device (keyboard keys or controller buttons; Manual adds shift + clutch) and a `PRESS W / RT TO GO` prompt; they fade out slowly once the rider moves off |
 | **Look & Camera** | Minimal architectural night-racing aesthetic, frameless **MotoGP Telemetry Arc** HUD with offline motorsport fonts, ballistic landing-aware Action Mode camera, configurable JSON/PNG stadium sponsor banners, and **viewport/zoom invariance** (25%–200% zoom, 720p–4K) |
-| **Audio & Haptics** | 100% procedural 6-bus Web Audio engine (distinct Auto sportbike & Manual single-cylinder voices, mechanical clutch sound, layered round-robin SFX, 4-layer adaptive synthwave music) and priority-layered gamepad haptics |
+| **Audio & Haptics** | 100% procedural 6-bus Web Audio engine (distinct Auto sportbike & Manual single-cylinder voices, mechanical clutch sound, layered round-robin SFX, 4-layer adaptive synthwave music), a saved **master volume slider**, and priority-layered gamepad haptics |
 
 ---
 
@@ -67,7 +69,7 @@ The game makes no network calls while playing. Everything, including art and sou
 
 ### Controls
 
-Every riding and menu action works on both a standard gamepad (Xbox / PlayStation / Switch Pro layout) and the keyboard. On-screen control hints automatically switch to show only the **last-used input device** (while the Attract Mode waiting screen displays both as ready).
+Every riding and menu action works on both a standard gamepad (Xbox / PlayStation / Switch Pro layout) and the keyboard. On-screen control hints automatically switch to show only the **last-used input device** (while the Attract Mode waiting screen displays both as ready). At the start of every run the riding controls below appear under the track name for that device, and fade out once you ride off.
 
 | Action | Controller | Keyboard |
 |---|---|---|
@@ -76,7 +78,7 @@ Every riding and menu action works on both a standard gamepad (Xbox / PlayStatio
 | Lean back / forward | Left stick | `A` `D` / `←` `→` |
 | Clutch *(Manual — required to shift; hold 0.5 s to restart after stall)* | `A` | `Space` |
 | Shift down / up *(Manual — hold Clutch)* | `LB` / `RB` | `Q` / `E` |
-| Boost | `B` | `F` / `B` |
+| Boost *(planned: the input is read but the boost meter isn't built yet)* | `B` | `F` / `B` |
 
 **Menu, booth, and audio controls**
 
@@ -84,15 +86,34 @@ Every riding and menu action works on both a standard gamepad (Xbox / PlayStatio
 |---|---|---|
 | Restart run / Race again | `X` | `R` |
 | Toggle Auto / Manual mode (or Next Track on Results) | `Y` | `M` (`N` for next track) |
+| Pause / resume | `View` | `Esc` |
 | Open Track Select | `Start` | `T` (or `1` `2` `3` directly) |
-| Open Top 5 Leaderboard | `View` | `L` |
+| Open Top 5 Leaderboard | Pause menu → `TOP 5 STANDINGS` | `L` |
+| Exit to the demo (attract) screen | Pause menu → `EXIT TO DEMO SCREEN` | Pause menu → `EXIT TO DEMO SCREEN` |
+| Volume down / up | Pause menu → `VOLUME`, then `D-pad` ◀ ▶ | `-` / `=` (or the `VOL` slider in the bottom bar) |
 | Mute / unmute sound (SFX + engine) | `R3` | `U` |
+| Open the second-screen live leaderboard | — | `2ND SCREEN` button in the bottom bar (mouse) |
 | Toggle adaptive music | — | `K` |
 | Reduced motion (disables shake, flashes & rumble) | — | `V` |
 | Physics & engine debug panel | — | `F1` |
 | Menu navigate / tabs / confirm / back | `D-pad` / `LS` · `LB`/`RB` · `A` · `B` | `Arrows` · `Enter` · `Esc` |
 
 > **Manual mode tip:** hold the clutch (`A` / `Space`), rev up, and ease the clutch out to launch — and keep the clutch pulled whenever shifting gears.
+
+Volume is saved in the browser between sessions (default 80%). Turning it up while muted un-mutes the sound.
+
+---
+
+### Second-screen leaderboard
+
+A live standings board for a booth TV or second monitor, in a glass style on the game's theme colours.
+
+1. Click **2ND SCREEN** in the game's bottom bar. A new window opens with `leaderboard.html`; clicking again focuses the same window.
+2. Drag that window to the second display and press `F11` for full screen.
+3. It shows one tab per track, with the **Auto** and **Manual** top 5 side by side, and rotates to the next track every **10 s** (the active tab's underline shows the countdown). Click a tab or press `←` / `→` to jump.
+4. New scores appear as soon as they're saved. It reads the same offline `localStorage` board, so it must be opened from the **same browser** as the game. No server or network is needed.
+
+The rotation time and row count are `SECOND_SCREEN` in `src/config.ts`. The browser blocks pop-ups that aren't started by a click or key press, so the button works with a mouse, not a controller.
 
 ---
 
@@ -101,8 +122,11 @@ Every riding and menu action works on both a standard gamepad (Xbox / PlayStatio
 ```text
 throttle-cloud9/
 ├── index.html                  Page shell that mounts the game
+├── leaderboard.html            Second-screen live leaderboard page
 ├── public/
-│   └── sponsors/               Placeholder PNG stadium sponsor banners (configurable)
+│   └── sponsors/               Fictional sponsor board PNGs (see docs/SPONSORS.md)
+├── scripts/
+│   └── sponsor-boards/         brands.json + generate.py: draws boards, rewrites sponsor config
 ├── src/
 │   ├── main.ts                 Entry point: fixed-step game loop, Attract/modal wiring
 │   ├── config.ts               Every tuning number in one place, plus GAME_NAME & mode labels
@@ -126,6 +150,7 @@ throttle-cloud9/
 │   │   ├── adaptive-music.ts   128 BPM 4-layer vertical adaptive synthwave sequencer
 │   │   ├── mix-controller.ts   Pure bus ducking, voice allocation & powertrain parameter brain
 │   │   ├── sound-spec.ts       Bus hierarchy, ducking rules, voice limits & cue definitions
+│   │   ├── volume.ts           Master volume: clamp/step, squared gain curve, save/load
 │   │   └── noise-buffers.ts    Pre-generated procedural noise buffers
 │   │
 │   ├── platform/               Browser adapters
@@ -146,7 +171,12 @@ throttle-cloud9/
 │   │   ├── hud-layout.ts       Zoom- & viewport-invariant safe-area HUD & tachometer geometry
 │   │   ├── modal-layout.ts     Zoom- & viewport-invariant modal & quickbar scaling math
 │   │   ├── feedback.ts         Trauma shake, hit-stop, squash and stretch, WCAG flash cap
-│   │   └── overlay-ui.ts       Attract Mode, Track Select, Results, Top 5 Standings & popups
+│   │   ├── track-title*.ts     Big background track name on the start line
+│   │   ├── controls-hint*.ts   Start-line riding controls for the last-used device
+│   │   ├── on-screen-keyboard.ts  Controller-friendly on-screen keyboard for names
+│   │   └── overlay-ui.ts       Attract Mode, Track Select, Pause (volume, exit to demo), Results, Top 5 & popups
+│   │
+│   ├── board/                  Second-screen leaderboard (rotating track tabs, glass UI)
 │   │
 │   └── assets/                 Original offline SVG art & sponsor configs
 │       ├── manifest.ts         Asset list, world sizing & detailed banner helpers
@@ -155,7 +185,7 @@ throttle-cloud9/
 │       ├── sponsors-detailed.json  Detailed background photo banner config (.png / .jpg)
 │       └── svg/                Brand logo, Auto sportbike, Manual cafe racer, rider & flames
 │
-├── tests/                      15 Vitest suites (75 tests, headless, no browser needed)
+├── tests/                      20 Vitest suites (98 tests, headless, no browser needed)
 ├── docs/                       Design, physics spec, build log, credits, screenshots & video script
 ├── blog/                       Project story write-up (`project-story.md`) & Devpost guide (`README.md`)
 ├── prompts/                    The step-by-step prompts used to build the game
@@ -199,7 +229,7 @@ flowchart LR
 npm test
 ```
 
-All **15 suites (75 tests)** run headlessly with Vitest:
+All **20 suites (98 tests)** run headlessly with Vitest:
 
 | Suite | What it proves |
 |---|---|
@@ -209,15 +239,20 @@ All **15 suites (75 tests)** run headlessly with Vitest:
 | `determinism.test.ts` | Identical recorded inputs produce identical simulation states every time |
 | `tracks-and-scoring.test.ts` | Three tracks, finish runoff braking, wheelie/nosie/flip/landing scoring, Top 5 10-char names, duplicate-score confirmation, Clear All |
 | `level-design.test.ts` | Course pacing curve, opening hill clearance, APEX RIDGE launch ramp big-air & 360° loop traversal |
-| `attract.test.ts` | Booth Attract Mode 15 s idle timeout, active-ride protection, demo cycling, and autopilot traversal across all 3 tracks |
+| `attract.test.ts` | Booth Attract Mode 15 s idle timeout, active-ride protection, demo cycling, autopilot traversal across all 3 tracks, and no instant re-wake from the button that chose Exit to demo |
 | `camera.test.ts` | Ballistic landing prediction, simultaneous bike+landing framing, Action Mode pullback, and 25%–200% zoom invariance |
 | `hud-layout.test.ts` | Safe-area non-overlap, curved tachometer segments, shift lights, and 25%–200% zoom / 720p–4K invariance |
 | `modal-layout.test.ts` | Top 5 qualification and viewport/zoom-invariant modal & quickbar scaling across 11 booth resolutions |
-| `gamepad-controls.test.ts` | Consistent riding/menu gamepad bindings (`X`/`Y`/`Start`/`View`/`R3`), repeat timing, deadzone, and active-device switching |
+| `gamepad-controls.test.ts` | Consistent riding/menu gamepad bindings (`X`/`Y`/`Start`/`View` pause/`R3`), repeat timing, deadzone, and active-device switching |
 | `haptics.test.ts` | Subtle high-RPM rumble ceilings, redline shift pulse, airborne damping, priority impulse protection, and reduced-motion silence |
 | `audio.test.ts` | 6-bus priority ducking, voice stealing, round-robin/pitch bounds, Auto vs. Manual thumper engine & clutch chatter, adaptive music layers |
 | `feedback.test.ts` | Overlapping hit-stops, trauma shake decay, squash and stretch, WCAG flash cap, and reduced motion |
 | `assets.test.ts` | Valid offline Auto sportbike & Manual cafe-racer SVGs, animations, `sponsors.json`, and `sponsors-detailed.json` photo banners (no real brands) |
+| `on-screen-keyboard.test.ts` | On-screen keyboard layout, cursor movement and key input for player names |
+| `track-title.test.ts` | Start-line detection and big track-title fade |
+| `controls-hint.test.ts` | Keyboard vs controller hints, Manual-only shift/clutch, start prompt, slow fade on launch |
+| `volume.test.ts` | Volume clamp/step, squared gain curve, save/load with bad or blocked storage |
+| `second-screen.test.ts` | Track tabs with Auto/Manual top 5, open-slot padding, DNF format, tab rotation |
 
 ---
 
@@ -229,6 +264,7 @@ All **15 suites (75 tests)** run headlessly with Vitest:
 | [`docs/PHYSICS.md`](docs/PHYSICS.md) | How the bike must ride, with starting numbers |
 | [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md) | Dated record of every tool and agent that did work, and what a person decided |
 | [`docs/AI_STORY.md`](docs/AI_STORY.md) | The story of how AI tools were used |
+| [`docs/SPONSORS.md`](docs/SPONSORS.md) | How to swap in made-up or real sponsors (config, board generator, rules) |
 | [`docs/CREDITS.md`](docs/CREDITS.md) | Third-party material, bundled fonts, placeholder banners and licenses |
 | [`docs/YOUTUBE_SCRIPT.md`](docs/YOUTUBE_SCRIPT.md) | Timed 3-minute demo video script, shot list and recording checklist |
 | [`docs/screenshots/`](docs/screenshots) | Headless-captured 1600×900 gameplay & UI screenshots plus `docs/devpost-thumbnail.png` |
@@ -261,7 +297,9 @@ All **15 suites (75 tests)** run headlessly with Vitest:
 | Booth Attract Mode (live 3-track autopilot, sponsors, dual input badges, 15 s idle reset) | ✅ Built and tested |
 | Minimal architectural night visuals, MotoGP Telemetry Arc HUD, landing-aware camera & zoom invariance | ✅ Built and tested |
 | Configurable trackside (`sponsors.json`) & stadium photo (`sponsors-detailed.json`) sponsor banners | ✅ Built and tested |
-| Full keyboard & gamepad controls (riding + menus), last-used input hints, tuned haptics & 6-bus procedural Web Audio + adaptive music | ✅ Built and unit-tested (live controller feel, rumble & acoustic balance require manual playtest) |
+| Full keyboard & gamepad controls (riding + menus, `View` pause), last-used input hints, tuned haptics & 6-bus procedural Web Audio + adaptive music | ✅ Built and unit-tested (live controller feel, rumble & acoustic balance require manual playtest) |
+| Start-line track title & device-matched control hints, master volume slider, pause → exit to demo | ✅ Built and unit-tested |
+| Second-screen glass live leaderboard with rotating track tabs | ✅ Built and unit-tested |
 | Start lights and false start, ghost rider, boost meter | 🛠️ Designed in `docs/DESIGN.md`, not yet built |
 
 ---

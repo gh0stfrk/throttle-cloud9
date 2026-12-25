@@ -163,6 +163,7 @@ async function startGame(): Promise<void> {
     },
     onWakeFromAttract: wakeFromAttract,
     onToggleMute: () => audio.toggleMute(),
+    onExitToDemo: () => enterAttractMode(),
     onChangeVolume: (level) => {
       const applied = audio.setVolume(level);
       // Turning the volume up while muted is a clear "I want sound": un-mute.
@@ -329,17 +330,26 @@ async function startGame(): Promise<void> {
     view.setInputDevice(inputDevice);
 
     if (attract.isAttractMode) {
-      if (padActions.length > 0 || inputController.isAnyGamepadInputActive()) {
+      const padHeld = inputController.isAnyGamepadInputActive();
+      // canWake waits for the button that entered the demo (e.g. A on Exit to demo) to be released.
+      if (attract.canWake(padHeld) && (padActions.length > 0 || padHeld)) {
         overlay.setInputDevice(inputController.getLastInputDevice());
         view.setInputDevice(inputController.getLastInputDevice());
         wakeFromAttract();
       }
     } else {
       for (const action of padActions) {
+        // An action this frame may have exited to the demo; ignore the rest of the frame's presses.
+        if (attract.isAttractMode) break;
         attract.recordActivity();
         unlockAudio();
         if (action === 'mute') {
           overlay.setAudioMuted(audio.toggleMute());
+        } else if (action === 'pause' && !overlay.isOpen()) {
+          // Controller View button opens the pause menu (Esc on keyboard).
+          audio.trigger('uiBack');
+          inputController.stopHaptics();
+          overlay.openPause(simulation.track.id, simulation.mode);
         } else if (overlay.isOpen()) {
           overlay.handleAction(action);
         } else if (action === 'restart') {

@@ -20,6 +20,8 @@ export class AttractController {
   private idleSeconds = 0;
   private demoRestartTimer = -1;
   private demoStuckSeconds = 0;
+  /** False right after entering attract until every input is released once. */
+  private wakeArmed = true;
 
   constructor(startInAttract = true) {
     this.attractMode = startInAttract;
@@ -39,9 +41,24 @@ export class AttractController {
 
   enterAttract(): void {
     this.attractMode = true;
+    // The button that chose "Exit to demo" may still be held: don't let it wake the demo again.
+    this.wakeArmed = false;
     this.idleSeconds = 0;
     this.demoRestartTimer = -1;
     this.demoStuckSeconds = 0;
+  }
+
+  /**
+   * Call every attract frame with whether any controller input is held. Returns true once
+   * waking is allowed: only after all input has been released since entering attract.
+   */
+  canWake(anyInputHeld: boolean): boolean {
+    if (!this.attractMode) return false;
+    if (!this.wakeArmed) {
+      if (!anyInputHeld) this.wakeArmed = true;
+      return false;
+    }
+    return true;
   }
 
   wakeFromAttract(): boolean {
