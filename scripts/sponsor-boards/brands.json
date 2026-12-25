@@ -1,0 +1,181 @@
+{
+  "title": "OFFICIAL EVENT SPONSORS",
+  "subtitle": "POWERING THE THROTTLE BOOTH",
+  "brands": [
+    {
+      "id": "veloce-moto",
+      "name": "VELOCE MOTO",
+      "tagline": "ITALIAN RACE MACHINES",
+      "chipTagline": "RACE MACHINES",
+      "category": "OFFICIAL MOTORCYCLE",
+      "emblem": "shield",
+      "tier": "headline",
+      "colors": {
+        "background": "#9E1027",
+        "background2": "#5E0817",
+        "text": "#FFFFFF",
+        "accent": "#FFD9DE",
+        "chip": "#E8213F"
+      },
+      "tracks": [
+        "neon-sprint",
+        "apex-ridge"
+      ]
+    },
+    {
+      "id": "surge-rush",
+      "name": "SURGE RUSH",
+      "tagline": "CHARGE EVERY LAP",
+      "chipTagline": "ENERGY DRINK",
+      "category": "OFFICIAL ENERGY DRINK",
+      "emblem": "bolt",
+      "tier": "partner",
+      "colors": {
+        "background": "#5B1FC8",
+        "background2": "#2E0C6E",
+        "text": "#FFFFFF",
+        "accent": "#FFE14D",
+        "chip": "#FFE14D"
+      },
+      "tracks": [
+        "neon-sprint"
+      ]
+    },
+    {
+      "id": "torquex",
+      "name": "TORQUEX",
+      "tagline": "SYNTHETIC MOTOR OIL",
+      "chipTagline": "MOTOR OIL",
+      "category": "OFFICIAL LUBRICANT",
+      "emblem": "drop",
+      "tier": "headline",
+      "colors": {
+        "background": "#0B0B0C",
+        "background2": "#1D1A12",
+        "text": "#FFFFFF",
+        "accent": "#F2B705",
+        "chip": "#F2B705"
+      },
+      "tracks": [
+        "neon-sprint"
+      ]
+    },
+    {
+      "id": "kaze-racing",
+      "name": "KAZE RACING",
+      "tagline": "BUILT TO CORNER",
+      "chipTagline": "MOTORCYCLES",
+      "category": "OFFICIAL MOTORCYCLE",
+      "emblem": "ring",
+      "tier": "partner",
+      "colors": {
+        "background": "#1446B8",
+        "background2": "#0A2668",
+        "text": "#FFFFFF",
+        "accent": "#9FC2FF",
+        "chip": "#4D8DFF"
+      },
+      "tracks": [
+        "neon-sprint"
+      ]
+    },
+    {
+      "id": "nitro-wave",
+      "name": "NITRO WAVE",
+      "tagline": "ZERO SUGAR ENERGY",
+      "chipTagline": "ZERO SUGAR",
+      "category": "OFFICIAL ENERGY DRINK",
+      "emblem": "wave",
+      "tier": "headline",
+      "colors": {
+        "background": "#06090D",
+        "background2": "#0E1A22",
+        "text": "#FFFFFF",
+        "accent": "#00E5FF",
+        "chip": "#00E5FF"
+      },
+      "tracks": [
+        "skyline-jump",
+        "apex-ridge"
+      ]
+    },
+    {
+      "id": "slipstream",
+      "name": "SLIPSTREAM",
+      "tagline": "RACING LUBRICANTS",
+      "chipTagline": "LUBRICANTS",
+      "category": "OFFICIAL LUBRICANT",
+      "emblem": "drop",
+      "tier": "partner",
+      "colors": {
+        "background": "#0A3C9C",
+        "background2": "#06235C",
+        "text": "#FFFFFF",
+        "accent": "#D5DCE6",
+        "chip": "#D5DCE6"
+      },
+      "tracks": [
+        "skyline-jump"
+      ]
+    },
+    {
+      "id": "stahlwerk",
+      "name": "STAHLWERK",
+      "tagline": "FORGED FOR THE APEX",
+      "chipTagline": "MOTORCYCLES",
+      "category": "OFFICIAL MOTORCYCLE",
+      "emblem": "chevron",
+      "tier": "partner",
+      "colors": {
+        "background": "#22262B",
+        "background2": "#111316",
+        "text": "#F4F6F8",
+        "accent": "#B6FF3B",
+        "chip": "#B6FF3B"
+      },
+      "tracks": [
+        "skyline-jump",
+        "apex-ridge"
+      ]
+    },
+    {
+      "id": "hyperbolt",
+      "name": "HYPERBOLT",
+      "tagline": "FUEL THE SEND",
+      "chipTagline": "ENERGY DRINK",
+      "category": "OFFICIAL ENERGY DRINK",
+      "emblem": "bolt",
+      "tier": "partner",
+      "colors": {
+        "background": "#0C1B3D",
+        "background2": "#060E22",
+        "text": "#FFFFFF",
+        "accent": "#FFD500",
+        "chip": "#FFD500"
+      },
+      "tracks": [
+        "skyline-jump",
+        "apex-ridge"
+      ]
+    },
+    {
+      "id": "aurum-flow",
+      "name": "AURUM FLOW",
+      "tagline": "PREMIUM 10W-50",
+      "chipTagline": "MOTOR OIL",
+      "category": "OFFICIAL LUBRICANT",
+      "emblem": "drop",
+      "tier": "partner",
+      "colors": {
+        "background": "#5A0F1E",
+        "background2": "#2E0710",
+        "text": "#FFF4E0",
+        "accent": "#FFA62B",
+        "chip": "#FFA62B"
+      },
+      "tracks": [
+        "apex-ridge"
+      ]
+    }
+  ]
+}

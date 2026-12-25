@@ -3,56 +3,143 @@
   "subtitle": "POWERING THE THROTTLE BOOTH",
   "banners": [
     {
-      "id": "apex-fuel-banner",
-      "name": "APEX FUEL",
-      "tagline": "HIGH OCTANE RACING BLEND",
+      "id": "veloce-moto-banner",
+      "name": "VELOCE MOTO",
+      "tagline": "ITALIAN RACE MACHINES",
       "tier": "headline",
-      "accent": "#00AEEF",
-      "background": "#07182E",
-      "image": "/sponsors/apex-fuel-banner.png",
+      "accent": "#FFD9DE",
+      "background": "#5E0817",
+      "image": "/sponsors/veloce-moto-banner.png",
       "widthMeters": 9.2,
       "heightMeters": 3.4,
       "elevationMeters": 2.4,
-      "tracks": "all"
+      "tracks": [
+        "neon-sprint",
+        "apex-ridge"
+      ]
     },
     {
-      "id": "kinetic-labs-banner",
-      "name": "KINETIC LABS",
-      "tagline": "NEXT-GEN AERO DYNAMICS",
-      "tier": "headline",
-      "accent": "#FFB547",
-      "background": "#0B1E36",
-      "image": "/sponsors/kinetic-labs-banner.png",
-      "widthMeters": 9.2,
-      "heightMeters": 3.4,
-      "elevationMeters": 2.4,
-      "tracks": "all"
-    },
-    {
-      "id": "volt-line-banner",
-      "name": "VOLT LINE",
-      "tagline": "ZERO LAG TELEMETRY",
+      "id": "surge-rush-banner",
+      "name": "SURGE RUSH",
+      "tagline": "CHARGE EVERY LAP",
       "tier": "partner",
-      "accent": "#56D4FF",
-      "background": "#081C34",
-      "image": "/sponsors/volt-line-banner.png",
+      "accent": "#FFE14D",
+      "background": "#2E0C6E",
+      "image": "/sponsors/surge-rush-banner.png",
       "widthMeters": 8.8,
-      "heightMeters": 3.2,
+      "heightMeters": 3.3,
       "elevationMeters": 2.3,
-      "tracks": "all"
+      "tracks": [
+        "neon-sprint"
+      ]
     },
     {
-      "id": "nova-grip-banner",
-      "name": "NOVA GRIP",
-      "tagline": "PRO TRACK COMPOUND",
+      "id": "torquex-banner",
+      "name": "TORQUEX",
+      "tagline": "SYNTHETIC MOTOR OIL",
+      "tier": "headline",
+      "accent": "#F2B705",
+      "background": "#1D1A12",
+      "image": "/sponsors/torquex-banner.png",
+      "widthMeters": 9.2,
+      "heightMeters": 3.4,
+      "elevationMeters": 2.4,
+      "tracks": [
+        "neon-sprint"
+      ]
+    },
+    {
+      "id": "kaze-racing-banner",
+      "name": "KAZE RACING",
+      "tagline": "BUILT TO CORNER",
       "tier": "partner",
-      "accent": "#00AEEF",
-      "background": "#091B30",
-      "image": null,
-      "widthMeters": 8.6,
-      "heightMeters": 3.1,
-      "elevationMeters": 2.2,
-      "tracks": "all"
+      "accent": "#9FC2FF",
+      "background": "#0A2668",
+      "image": "/sponsors/kaze-racing-banner.png",
+      "widthMeters": 8.8,
+      "heightMeters": 3.3,
+      "elevationMeters": 2.3,
+      "tracks": [
+        "neon-sprint"
+      ]
+    },
+    {
+      "id": "nitro-wave-banner",
+      "name": "NITRO WAVE",
+      "tagline": "ZERO SUGAR ENERGY",
+      "tier": "headline",
+      "accent": "#00E5FF",
+      "background": "#0E1A22",
+      "image": "/sponsors/nitro-wave-banner.png",
+      "widthMeters": 9.2,
+      "heightMeters": 3.4,
+      "elevationMeters": 2.4,
+      "tracks": [
+        "skyline-jump",
+        "apex-ridge"
+      ]
+    },
+    {
+      "id": "slipstream-banner",
+      "name": "SLIPSTREAM",
+      "tagline": "RACING LUBRICANTS",
+      "tier": "partner",
+      "accent": "#D5DCE6",
+      "background": "#06235C",
+      "image": "/sponsors/slipstream-banner.png",
+      "widthMeters": 8.8,
+      "heightMeters": 3.3,
+      "elevationMeters": 2.3,
+      "tracks": [
+        "skyline-jump"
+      ]
+    },
+    {
+      "id": "stahlwerk-banner",
+      "name": "STAHLWERK",
+      "tagline": "FORGED FOR THE APEX",
+      "tier": "partner",
+      "accent": "#B6FF3B",
+      "background": "#111316",
+      "image": "/sponsors/stahlwerk-banner.png",
+      "widthMeters": 8.8,
+      "heightMeters": 3.3,
+      "elevationMeters": 2.3,
+      "tracks": [
+        "skyline-jump",
+        "apex-ridge"
+      ]
+    },
+    {
+      "id": "hyperbolt-banner",
+      "name": "HYPERBOLT",
+      "tagline": "FUEL THE SEND",
+      "tier": "partner",
+      "accent": "#FFD500",
+      "background": "#060E22",
+      "image": "/sponsors/hyperbolt-banner.png",
+      "widthMeters": 8.8,
+      "heightMeters": 3.3,
+      "elevationMeters": 2.3,
+      "tracks": [
+        "skyline-jump",
+        "apex-ridge"
+      ]
+    },
+    {
+      "id": "aurum-flow-banner",
+      "name": "AURUM FLOW",
+      "tagline": "PREMIUM 10W-50",
+      "tier": "partner",
+      "accent": "#FFA62B",
+      "background": "#2E0710",
+      "image": "/sponsors/aurum-flow-banner.png",
+      "widthMeters": 8.8,
+      "heightMeters": 3.3,
+      "elevationMeters": 2.3,
+      "tracks": [
+        "apex-ridge"
+      ]
     }
   ]
 }

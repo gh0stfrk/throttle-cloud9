@@ -27,6 +27,7 @@ TypeScript in strict mode, Vite, PixiJS 8 for drawing, Planck.js for physics, Vi
 
 - No real logos or names from Cloud9, JetBrains, Riot or any sponsor in the game. Use placeholders.
 - Draw art in code where possible. Any font, sound or image needs a license that allows a public repo. Record it in `docs/CREDITS.md`.
+- To change sponsors (made-up or real), follow `docs/SPONSORS.md`.
 
 ## Skills
 

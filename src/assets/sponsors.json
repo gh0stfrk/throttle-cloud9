@@ -1,38 +1,56 @@
 [
   {
-    "id": "apex-fuel",
-    "name": "APEX FUEL",
-    "tagline": "HIGH OCTANE",
-    "accent": "#00AEEF"
+    "id": "veloce-moto",
+    "name": "VELOCE MOTO",
+    "tagline": "RACE MACHINES",
+    "accent": "#E8213F"
   },
   {
-    "id": "kinetic-labs",
-    "name": "KINETIC LABS",
-    "tagline": "AERO DYNAMICS",
-    "accent": "#FFB547"
+    "id": "surge-rush",
+    "name": "SURGE RUSH",
+    "tagline": "ENERGY DRINK",
+    "accent": "#FFE14D"
   },
   {
-    "id": "volt-line",
-    "name": "VOLT LINE",
-    "tagline": "ZERO LAG",
-    "accent": "#00AEEF"
+    "id": "torquex",
+    "name": "TORQUEX",
+    "tagline": "MOTOR OIL",
+    "accent": "#F2B705"
   },
   {
-    "id": "nova-grip",
-    "name": "NOVA GRIP",
-    "tagline": "TRACK COMPOUND",
-    "accent": "#FFFFFF"
+    "id": "kaze-racing",
+    "name": "KAZE RACING",
+    "tagline": "MOTORCYCLES",
+    "accent": "#4D8DFF"
   },
   {
-    "id": "pulse-gear",
-    "name": "PULSE GEAR",
-    "tagline": "PRO TELEMETRY",
-    "accent": "#FFB547"
+    "id": "nitro-wave",
+    "name": "NITRO WAVE",
+    "tagline": "ZERO SUGAR",
+    "accent": "#00E5FF"
   },
   {
-    "id": "stride-tech",
-    "name": "STRIDE TECH",
-    "tagline": "BUILT FOR SPEED",
-    "accent": "#00AEEF"
+    "id": "slipstream",
+    "name": "SLIPSTREAM",
+    "tagline": "LUBRICANTS",
+    "accent": "#D5DCE6"
+  },
+  {
+    "id": "stahlwerk",
+    "name": "STAHLWERK",
+    "tagline": "MOTORCYCLES",
+    "accent": "#B6FF3B"
+  },
+  {
+    "id": "hyperbolt",
+    "name": "HYPERBOLT",
+    "tagline": "ENERGY DRINK",
+    "accent": "#FFD500"
+  },
+  {
+    "id": "aurum-flow",
+    "name": "AURUM FLOW",
+    "tagline": "MOTOR OIL",
+    "accent": "#FFA62B"
   }
 ]
