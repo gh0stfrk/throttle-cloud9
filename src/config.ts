@@ -360,3 +360,26 @@ export const TRACK_TITLE = {
   fadeOutSeconds: 0.6,
   kicker: 'NOW RIDING',
 } as const;
+
+/** Start-of-run control hints under the track title. Visual only. */
+export const CONTROLS_HINT = {
+  /** Vertical centre of the hint row as a fraction of screen height. */
+  centerScreenY: 0.53,
+  fadeInSeconds: 0.3,
+  /** Slow fade that starts the moment the rider moves off the start line. */
+  fadeOutSeconds: 2.0,
+  /** Font sizes in 1920x1080 reference pixels; scaled with the HUD scale. */
+  keyFontSize: 26,
+  labelFontSize: 20,
+  promptFontSize: 24,
+  /** Never wider than this fraction of the screen. */
+  maxWidthFraction: 0.92,
+} as const;
+
+/** Master volume slider. 0 is silent, 1 is the full AUDIO.masterGain. */
+export const VOLUME = {
+  defaultLevel: 0.8,
+  /** One press of left/right (pause menu) or -/= (keyboard) moves the volume by this much. */
+  step: 0.1,
+  storageKey: 'throttle.volume',
+} as const;

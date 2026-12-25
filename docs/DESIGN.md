@@ -35,6 +35,9 @@ A fan walks up to an event booth, picks up a controller, and races a motorcycle 
 | Clutch (hold) | A | Space | Pro |
 | Boost | B | F | Pro |
 | Confirm in menus | A | Enter | Both |
+| Volume | Pause menu: VOLUME row, D-pad left/right | - / = (or the volume slider in the bottom bar) | Both |
+
+While the bike waits on the start line, these riding controls show under the track name for the device the player last used. They fade out slowly once the rider moves off.
 
 ## Look
 

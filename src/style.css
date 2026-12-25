@@ -2111,3 +2111,96 @@ canvas {
   font-weight: 700;
   font-size: 10px;
 }
+/* ─── Master volume sliders (quick bar + pause menu) ─── */
+
+.rl-quickbar-buttons {
+  display: contents;
+}
+
+.rl-mini-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(6, 16, 31, 0.62);
+  border: 1px solid rgba(0, 174, 239, 0.32);
+  color: #8fb4d8;
+  font: 700 11px/1 'Chakra Petch', sans-serif;
+  letter-spacing: 1.6px;
+  cursor: pointer;
+}
+
+.rl-mini-volume input[type='range'] {
+  width: 96px;
+}
+
+.rl-mini-volume-value {
+  min-width: 4.2em;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: #cfe3f6;
+  text-align: right;
+}
+
+.rl-pause-volume {
+  cursor: default;
+}
+
+.rl-pause-volume input[type='range'] {
+  flex: 1;
+  min-width: 120px;
+}
+
+.rl-pause-volume-value {
+  min-width: 4.6em;
+  font-family: 'JetBrains Mono', monospace;
+  font-style: normal;
+  font-size: 14px;
+  color: #56d4ff;
+  text-align: right;
+}
+
+.rl-mini-volume.is-muted .rl-mini-volume-value,
+.rl-pause-volume.is-muted .rl-pause-volume-value {
+  color: #ff318c;
+}
+
+.rl-mini-volume input[type='range'],
+.rl-pause-volume input[type='range'] {
+  --rl-volume-fill: 80%;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 6px;
+  margin: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #00aeef 0 var(--rl-volume-fill), rgba(143, 180, 216, 0.25) var(--rl-volume-fill) 100%);
+  outline: none;
+  cursor: pointer;
+}
+
+.rl-mini-volume.is-muted input[type='range'],
+.rl-pause-volume.is-muted input[type='range'] {
+  background: linear-gradient(90deg, rgba(143, 180, 216, 0.55) 0 var(--rl-volume-fill), rgba(143, 180, 216, 0.18) var(--rl-volume-fill) 100%);
+}
+
+.rl-mini-volume input[type='range']::-webkit-slider-thumb,
+.rl-pause-volume input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #00aeef;
+  box-shadow: 0 0 8px rgba(0, 174, 239, 0.7);
+}
+
+.rl-mini-volume input[type='range']::-moz-range-thumb,
+.rl-pause-volume input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #00aeef;
+  box-shadow: 0 0 8px rgba(0, 174, 239, 0.7);
+}

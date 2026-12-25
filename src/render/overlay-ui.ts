@@ -1,6 +1,7 @@
 import brandLogoUrl from '../assets/svg/brand-logo.svg';
 import { DETAILED_SPONSORS, SPONSORS } from '../assets/manifest';
-import { getModeLabel } from '../config';
+import { getModeLabel, VOLUME } from '../config';
+import { clampVolume, formatVolume, stepVolume } from '../audio/volume';
 import { getTrack, TRACKS, type TrackId } from '../sim/course';
 import type { RideMode } from '../sim/input';
 import type { SimulationSnapshot } from '../sim/sim';
@@ -67,7 +68,7 @@ const ATTRACT_KEYBOARD_ICON = `
 `;
 
 type ResultsActionId = 'tagInput' | 'save' | 'restart' | 'next' | 'tracks';
-type PauseActionId = 'resume' | 'restart' | 'mode' | 'tracks' | 'leaderboard' | 'mute';
+type PauseActionId = 'resume' | 'restart' | 'mode' | 'tracks' | 'leaderboard' | 'mute' | 'volume';
 type DuplicatePromptActionId = 'confirm' | 'renameInput' | 'rename' | 'cancel';
 type OskTargetId = 'results-tag' | 'dup-rename' | 'clear-all';
 
@@ -100,12 +101,17 @@ export interface OverlayCallbacks {
   onClose: () => void;
   onWakeFromAttract?: () => void;
   onToggleMute?: () => boolean;
+  /** Sets the master volume (0..1); returns the applied level and whether sound is muted afterwards. */
+  onChangeVolume?: (level: number) => { level: number; muted: boolean };
   onUiCue?: (cue: 'uiNav' | 'uiConfirm' | 'uiBack' | 'uiMode') => void;
 }
 
 export class OverlayUI {
   private readonly root: HTMLDivElement;
   private readonly quickBar: HTMLDivElement;
+  /** Re-rendered buttons; the volume slider lives beside it so a drag survives re-renders. */
+  private readonly quickBarButtons: HTMLDivElement;
+  private readonly quickVolume: HTMLLabelElement;
   private readonly attractLayer: HTMLDivElement;
   private readonly idleBadge: HTMLDivElement;
   private readonly modalBackdrop: HTMLDivElement;
@@ -117,6 +123,7 @@ export class OverlayUI {
   private activeMode: RideMode = 'rookie';
   private inputDevice: InputDevice = 'keyboard';
   private audioMuted = false;
+  private volumeLevel: number = VOLUME.defaultLevel;
   private focusedTrackIndex = 0;
   private focusedPauseAction: PauseActionId = 'resume';
   private focusedResultsAction: ResultsActionId = 'restart';
@@ -147,6 +154,18 @@ export class OverlayUI {
 
     this.quickBar = document.createElement('div');
     this.quickBar.className = 'throttle-quickbar';
+    this.quickBarButtons = document.createElement('div');
+    this.quickBarButtons.className = 'rl-quickbar-buttons';
+    this.quickVolume = document.createElement('label');
+    this.quickVolume.className = 'rl-mini-volume';
+    this.quickVolume.title = 'Volume';
+    this.quickVolume.innerHTML = `
+      <span class="rl-mini-volume-label">VOL</span>
+      <input type="range" min="0" max="100" step="1" tabindex="-1" aria-label="Volume" data-volume-slider />
+      <span class="rl-mini-volume-value" data-volume-value></span>
+    `;
+    this.bindVolumeSlider(this.quickVolume);
+    this.quickBar.append(this.quickBarButtons, this.quickVolume);
     this.renderQuickBar();
     this.quickBar.addEventListener('click', (event) => {
       const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-action]');
@@ -181,6 +200,7 @@ export class OverlayUI {
     this.modalBackdrop.className = 'throttle-modal-backdrop hidden';
 
     this.root.append(this.quickBar, this.attractLayer, this.modalBackdrop, this.idleBadge);
+    this.syncVolumeDom();
     parent.appendChild(this.root);
     this.fitQuickBar();
     this.fitAttractLayer();
@@ -247,8 +267,57 @@ export class OverlayUI {
     this.audioMuted = muted;
     this.renderQuickBar();
     if (this.screen === 'pause') {
-      this.renderPauseModal();
+      const label = this.modalBackdrop.querySelector('[data-pause-action="mute"] .rl-pause-item-label');
+      if (label) label.textContent = `SOUND · ${muted ? 'MUTED' : 'ON'}`;
     }
+    this.syncVolumeDom();
+  }
+
+  /** Syncs the sliders to a level set elsewhere (startup, keyboard shortcut). */
+  setVolume(level: number): void {
+    this.volumeLevel = clampVolume(level);
+    this.syncVolumeDom();
+  }
+
+  /** Steps the volume by whole steps (+1 louder, -1 quieter), as the -/= keys do. */
+  nudgeVolume(steps: number): void {
+    this.changeVolume(stepVolume(this.volumeLevel, steps));
+  }
+
+  private changeVolume(level: number): void {
+    if (!this.callbacks.onChangeVolume) return;
+    const result = this.callbacks.onChangeVolume(clampVolume(level));
+    this.volumeLevel = result.level;
+    this.setAudioMuted(result.muted);
+    this.syncVolumeDom();
+  }
+
+  private bindVolumeSlider(scope: ParentNode): void {
+    const slider = scope.querySelector<HTMLInputElement>('[data-volume-slider]');
+    if (!slider) return;
+    slider.addEventListener('input', () => this.changeVolume(Number(slider.value) / 100));
+    // Never keep focus: the game already handles arrow keys, a focused slider would double-step.
+    slider.addEventListener('change', () => slider.blur());
+    slider.addEventListener('pointerup', () => slider.blur());
+    slider.addEventListener('click', (event) => event.stopPropagation());
+  }
+
+  private syncVolumeDom(): void {
+    const percent = String(Math.round(this.volumeLevel * 100));
+    const text = this.audioMuted ? 'MUTED' : formatVolume(this.volumeLevel);
+    const scopes: ParentNode[] = [this.quickVolume];
+    if (this.screen === 'pause') scopes.push(this.modalBackdrop);
+    for (const scope of scopes) {
+      scope.querySelectorAll<HTMLInputElement>('[data-volume-slider]').forEach((slider) => {
+        if (slider.value !== percent) slider.value = percent;
+        slider.style.setProperty('--rl-volume-fill', `${percent}%`);
+      });
+      scope.querySelectorAll<HTMLElement>('[data-volume-value]').forEach((el) => {
+        el.textContent = text;
+      });
+    }
+    this.quickVolume.classList.toggle('is-muted', this.audioMuted);
+    this.modalBackdrop.querySelector('.rl-pause-volume')?.classList.toggle('is-muted', this.audioMuted);
   }
 
   syncContext(trackId: TrackId, mode: RideMode): void {
@@ -436,7 +505,7 @@ export class OverlayUI {
     const pauseTrigger = this.inputDevice === 'keyboard'
       ? `<button type="button" class="rl-mini-trigger" data-action="pause"><span class="rl-keycap">ESC</span><span>PAUSE</span></button>`
       : '';
-    this.quickBar.innerHTML = `
+    this.quickBarButtons.innerHTML = `
       ${pauseTrigger}
       <button type="button" class="rl-mini-trigger" data-action="tracks"><span class="rl-keycap">${tracksKey}</span><span>TRACKS</span></button>
       <button type="button" class="rl-mini-trigger" data-action="leaderboard"><span class="rl-keycap">${boardKey}</span><span>BOARD</span></button>
@@ -445,7 +514,11 @@ export class OverlayUI {
   }
 
   private handlePauseAction(action: GamepadAction): boolean {
-    const actions: PauseActionId[] = ['resume', 'restart', 'mode', 'tracks', 'leaderboard', 'mute'];
+    const actions: PauseActionId[] = ['resume', 'restart', 'mode', 'tracks', 'leaderboard', 'mute', 'volume'];
+    if (this.focusedPauseAction === 'volume' && (action === 'navLeft' || action === 'navRight')) {
+      this.changeVolume(stepVolume(this.volumeLevel, action === 'navRight' ? 1 : -1));
+      return true;
+    }
     if (action === 'navUp' || action === 'navLeft' || action === 'prevTab') {
       const idx = actions.indexOf(this.focusedPauseAction);
       this.focusedPauseAction = actions[(idx - 1 + actions.length) % actions.length];
@@ -522,6 +595,20 @@ export class OverlayUI {
       { id: 'mute', label: `SOUND · ${soundState}`, hint: this.keyHint('U', 'R3') },
     ];
 
+    const volumeHtml = `
+      <div
+        class="rl-pause-item rl-pause-volume ${this.audioMuted ? 'is-muted' : ''} ${this.focusedPauseAction === 'volume' ? 'rl-focused' : ''}"
+        data-pause-action="volume"
+        role="group"
+        aria-label="Volume"
+      >
+        <span class="rl-pause-item-label">VOLUME</span>
+        <input type="range" min="0" max="100" step="1" tabindex="-1" aria-label="Volume" data-volume-slider />
+        <span class="rl-pause-volume-value" data-volume-value></span>
+        <span class="rl-btn-key">${this.keyHint('← / →', 'D-PAD ◀ ▶')}</span>
+      </div>
+    `;
+
     const buttonsHtml = items.map((item) => `
       <button
         type="button"
@@ -549,7 +636,7 @@ export class OverlayUI {
             <button type="button" class="rl-close-btn" data-close>RESUME <span class="rl-btn-key">${this.keyHint('ESC', 'B')}</span></button>
           </div>
         </div>
-        <div class="rl-pause-menu">${buttonsHtml}</div>
+        <div class="rl-pause-menu">${buttonsHtml}${volumeHtml}</div>
         <div class="rl-modal-hints">
           <span><kbd>${this.keyHint('↑ / ↓', 'D-PAD')}</kbd> MOVE</span>
           <span><kbd>${this.keyHint('ENTER', 'A')}</kbd> SELECT</span>
@@ -568,11 +655,14 @@ export class OverlayUI {
         this.focusedPauseAction = actionId;
         this.syncPauseFocus();
       });
+      if (actionId === 'volume') return;
       btn.addEventListener('click', () => {
         this.callbacks.onUiCue?.(actionId === 'resume' ? 'uiBack' : actionId === 'mode' ? 'uiMode' : 'uiConfirm');
         this.executePauseAction(actionId);
       });
     });
+    this.bindVolumeSlider(this.modalBackdrop);
+    this.syncVolumeDom();
     this.scheduleFitActiveModal();
   }
 

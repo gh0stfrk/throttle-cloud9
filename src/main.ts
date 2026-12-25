@@ -7,6 +7,7 @@ import './style.css';
 import { Application } from 'pixi.js';
 import { loadGameAssets } from './assets/registry';
 import { BIKE, DISPLAY, GAME_NAME, PHYSICS } from './config';
+import { loadVolume, saveVolume } from './audio/volume';
 import { AttractController } from './platform/attract-controller';
 import { AudioEngine } from './platform/audio';
 import { InputController } from './platform/input';
@@ -53,6 +54,11 @@ async function startGame(): Promise<void> {
   const simulation = new Simulation('rookie');
   const inputController = new InputController();
   const audio = new AudioEngine();
+  // Saved master volume (localStorage can throw in locked-down browsers; fall back to the default).
+  const volumeStorage = (() => {
+    try { return window.localStorage; } catch { return null; }
+  })();
+  audio.setVolume(loadVolume(volumeStorage));
   const leaderboard = new LeaderboardStore();
   const attract = new AttractController(true);
   const view = new GameView(app, simulation, assets);
@@ -157,9 +163,17 @@ async function startGame(): Promise<void> {
     },
     onWakeFromAttract: wakeFromAttract,
     onToggleMute: () => audio.toggleMute(),
+    onChangeVolume: (level) => {
+      const applied = audio.setVolume(level);
+      // Turning the volume up while muted is a clear "I want sound": un-mute.
+      if (audio.isMuted && applied > 0) audio.setMuted(false);
+      saveVolume(volumeStorage, applied);
+      return { level: applied, muted: audio.isMuted };
+    },
     onUiCue: (cue) => audio.trigger(cue),
   });
   overlay.syncContext(simulation.track.id, simulation.mode);
+  overlay.setVolume(audio.volume);
   view.setHudVisible(false);
   overlay.openAttract(simulation.track.id, simulation.mode);
 
@@ -279,6 +293,10 @@ async function startGame(): Promise<void> {
     } else if (event.code === 'Digit3' && TRACKS[2]) {
       overlay.close();
       selectTrack(TRACKS[2].id);
+    } else if (event.code === 'Minus' || event.code === 'NumpadSubtract') {
+      overlay.nudgeVolume(-1);
+    } else if (event.code === 'Equal' || event.code === 'NumpadAdd') {
+      overlay.nudgeVolume(1);
     } else if (event.code === 'KeyV') {
       view.toggleReducedMotion();
     } else if (event.code === 'KeyU') {

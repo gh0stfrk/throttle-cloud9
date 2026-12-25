@@ -1,10 +1,11 @@
-import { AUDIO } from '../config';
+import { VOLUME } from '../config';
 import { AdaptiveMusicEngine } from './adaptive-music';
 import { EngineAndEnvSynth } from './engine-synth';
 import { MixController, type AudioTelemetry } from './mix-controller';
 import { createSharedAudioBuffers } from './noise-buffers';
 import { LayeredSfxBank, type CueContext } from './sfx-bank';
 import { AUDIO_BUSES, CUE_SPECS, type AudioBusId, type SoundCue } from './sound-spec';
+import { clampVolume, volumeToGain } from './volume';
 
 export type { AudioTelemetry, CueContext, SoundCue };
 
@@ -24,6 +25,8 @@ export class AudioEngine {
   private engineSynth: EngineAndEnvSynth | null = null;
   private sfxBank: LayeredSfxBank | null = null;
   private musicEngine: AdaptiveMusicEngine | null = null;
+  private masterGain: GainNode | null = null;
+  private volumeLevel: number = VOLUME.defaultLevel;
 
   get isMuted(): boolean {
     return this.mix.isMuted;
@@ -42,6 +45,24 @@ export class AudioEngine {
 
   toggleMute(): boolean {
     return this.mix.toggleMute();
+  }
+
+  setMuted(muted: boolean): void {
+    this.mix.setMuted(muted);
+  }
+
+  get volume(): number {
+    return this.volumeLevel;
+  }
+
+  /** Master volume, 0..1 (see VOLUME in config). Safe to call before audio is unlocked. */
+  setVolume(level: number): number {
+    this.volumeLevel = clampVolume(level);
+    if (this.context && this.masterGain) {
+      // Short ramp so dragging the slider never clicks.
+      this.masterGain.gain.setTargetAtTime(volumeToGain(this.volumeLevel), this.context.currentTime, 0.03);
+    }
+    return this.volumeLevel;
   }
 
   toggleMusic(): boolean {
@@ -122,7 +143,8 @@ export class AudioEngine {
     compressor.release.value = 0.14;
 
     const master = ctx.createGain();
-    master.gain.value = AUDIO.masterGain;
+    master.gain.value = volumeToGain(this.volumeLevel);
+    this.masterGain = master;
     master.connect(compressor);
     compressor.connect(ctx.destination);
 
