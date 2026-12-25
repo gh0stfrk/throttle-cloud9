@@ -343,3 +343,20 @@ export const DISPLAY = {
   },
   background: 0x06101f,
 } as const;
+/** Big background track name shown while the bike waits on the start line. Visual only. */
+export const TRACK_TITLE = {
+  /** Vertical centre of the title as a fraction of screen height (bike sits at CAMERA.anchorScreenY). */
+  centerScreenY: 0.34,
+  /** Font sizes in 1920x1080 reference pixels; scaled with the HUD scale. */
+  nameFontSize: 210,
+  kickerFontSize: 30,
+  nameLetterSpacing: 14,
+  kickerLetterSpacing: 10,
+  /** Never wider than this fraction of the screen. */
+  maxWidthFraction: 0.9,
+  /** Peak opacity of the whole title so it reads as background, not HUD. */
+  peakAlpha: 0.92,
+  fadeInSeconds: 0.35,
+  fadeOutSeconds: 0.6,
+  kicker: 'NOW RIDING',
+} as const;

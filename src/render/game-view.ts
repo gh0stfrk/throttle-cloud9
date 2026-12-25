@@ -10,6 +10,7 @@ import { FeedbackController, type FeedbackFrameState } from './feedback';
 import { HudLayer } from './hud-layer';
 import { RoadLayer } from './road-layer';
 import { SkyLayer } from './sky-layer';
+import { TrackTitleLayer } from './track-title-layer';
 
 interface DustParticle {
   graphics: Graphics;
@@ -21,6 +22,7 @@ interface DustParticle {
 
 export class GameView {
   private readonly skyLayer: SkyLayer;
+  private readonly trackTitleLayer: TrackTitleLayer;
   private readonly worldLayer = new Container();
   private readonly roadLayer: RoadLayer;
   private readonly effectsLayer = new Container();
@@ -44,6 +46,7 @@ export class GameView {
     this.roadLayer = new RoadLayer(assets, simulation.track);
     this.bikeRig = new BikeRig(assets);
     this.hudLayer = new HudLayer(simulation.track, assets);
+    this.trackTitleLayer = new TrackTitleLayer(simulation.track.name);
 
     this.buildLandingGuide();
     this.effectsLayer.addChild(this.landingGuide);
@@ -53,7 +56,8 @@ export class GameView {
       this.effectsLayer,
       this.bikeRig.container,
     );
-    this.app.stage.addChild(this.skyLayer, this.worldLayer, this.hudLayer);
+    // Track title sits between sky and world so the road and bike pass in front of it.
+    this.app.stage.addChild(this.skyLayer, this.trackTitleLayer, this.worldLayer, this.hudLayer);
   }
 
   reset(): void {
@@ -67,6 +71,7 @@ export class GameView {
   setTrack(track: TrackDefinition): void {
     this.roadLayer.setTrack(track);
     this.hudLayer.setTrack(track);
+    this.trackTitleLayer.setTrackName(track.name);
     this.reset();
   }
 
@@ -76,6 +81,7 @@ export class GameView {
 
   setHudVisible(visible: boolean): void {
     this.hudLayer.visible = visible;
+    this.trackTitleLayer.setEnabled(visible);
   }
 
   get isReducedMotion(): boolean {
@@ -152,6 +158,7 @@ export class GameView {
     const feel = this.lastFeedbackState;
 
     this.skyLayer.update(width, height, cam.x, clampedDt);
+    this.trackTitleLayer.update(snapshot, width, height, clampedDt, this.app.renderer.resolution);
     this.roadLayer.update(snapshot.speed, snapshot.position.x, clampedDt);
     this.updateLandingGuide(snapshot, cam.predictedLanding, cam.airClearanceMeters);
 
