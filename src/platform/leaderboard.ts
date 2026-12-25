@@ -253,6 +253,15 @@ export class LeaderboardStore {
     };
   }
 
+  getTotalEntryCount(): number {
+    return Object.values(this.data).reduce((sum, list) => sum + list.length, 0);
+  }
+
+  clearAll(): void {
+    this.data = {};
+    this.save();
+  }
+
   resetToDefaults(): void {
     this.data = buildSeededData();
     this.save();

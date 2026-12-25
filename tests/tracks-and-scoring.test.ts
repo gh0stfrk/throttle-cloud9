@@ -339,4 +339,22 @@ describe('offline leaderboard store', () => {
     expect(store.findEntryByTag('neon-sprint', 'rookie', 'SALMAN')?.score).toBe(6150);
     expect(store.findEntryByTag('neon-sprint', 'rookie', 'SALMAN K')?.score).toBe(4950);
   });
+
+  it('clears all records across all tracks and modes and persists empty state on reload', () => {
+    const storage = createMemoryStorage();
+    const store = new LeaderboardStore(storage);
+    expect(store.getTotalEntryCount()).toBeGreaterThan(0);
+
+    store.clearAll();
+    expect(store.getTotalEntryCount()).toBe(0);
+    for (const track of TRACKS) {
+      expect(store.getEntries(track.id, 'rookie')).toEqual([]);
+      expect(store.getEntries(track.id, 'pro')).toEqual([]);
+    }
+
+    // Reloading from storage must stay empty and not re-seed defaults
+    const reloaded = new LeaderboardStore(storage);
+    expect(reloaded.getTotalEntryCount()).toBe(0);
+    expect(reloaded.getBestEntry('neon-sprint', 'rookie')).toBeNull();
+  });
 });

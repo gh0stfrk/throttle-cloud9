@@ -1618,3 +1618,55 @@ canvas {
   color: #cfe3f6;
   font: 700 10px/1 'JetBrains Mono', monospace;
 }
+
+/* ── Leaderboard Clear All & Danger Confirmation ──────────────────────────── */
+.rl-clear-btn {
+  border-color: rgba(255, 49, 140, 0.5);
+  color: #ff85bc;
+  background: rgba(255, 49, 140, 0.1);
+}
+
+.rl-clear-btn:hover:not(:disabled) {
+  background: rgba(255, 49, 140, 0.24);
+  border-color: rgba(255, 49, 140, 0.88);
+  color: #ffffff;
+}
+
+.rl-clear-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.rl-clear-dialog {
+  border-color: rgba(255, 49, 140, 0.65);
+}
+
+.rl-kicker-danger {
+  color: #ff5ca3;
+}
+
+.rl-dup-pill.is-danger {
+  background: rgba(255, 49, 140, 0.16);
+  border: 1px solid rgba(255, 49, 140, 0.55);
+  color: #ff85bc;
+}
+
+.rl-clear-form {
+  border-color: rgba(255, 49, 140, 0.35);
+}
+
+.rl-btn-danger {
+  background: linear-gradient(135deg, #ff318c 0%, #c81968 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 133, 188, 0.65);
+}
+
+.rl-btn-danger:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.rl-btn-danger:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}

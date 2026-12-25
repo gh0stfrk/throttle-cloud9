@@ -27,6 +27,11 @@ interface DuplicateNamePromptState {
   focusedAction: DuplicatePromptActionId;
 }
 
+interface ClearAllPromptState {
+  input: string;
+  error: string;
+}
+
 export interface OverlayCallbacks {
   onRestart: () => void;
   onSelectTrack: (trackId: TrackId) => void;
@@ -60,6 +65,7 @@ export class OverlayUI {
   private submittedRank = -1;
   private submittedStatus: AddEntryStatus | null = null;
   private duplicatePrompt: DuplicateNamePromptState | null = null;
+  private clearAllPrompt: ClearAllPromptState | null = null;
   private lastTag = '';
   private tagError = '';
   private idleWarningSeconds: number | null = null;
@@ -170,6 +176,7 @@ export class OverlayUI {
     const wasOpen = this.screen !== 'none';
     this.screen = 'none';
     this.duplicatePrompt = null;
+    this.clearAllPrompt = null;
     if (this.fitRafId !== null) {
       cancelAnimationFrame(this.fitRafId);
       this.fitRafId = null;
@@ -269,6 +276,7 @@ export class OverlayUI {
   openLeaderboard(trackId: TrackId, mode: RideMode): void {
     this.activeTrackId = trackId;
     this.activeMode = mode;
+    this.clearAllPrompt = null;
     this.screen = 'leaderboard';
     this.attractLayer.classList.add('hidden');
     this.attractLayer.replaceChildren();
@@ -361,6 +369,13 @@ export class OverlayUI {
   }
 
   private handleLeaderboardAction(action: GamepadAction): boolean {
+    if (this.clearAllPrompt) {
+      if (action === 'back') {
+        this.clearAllPrompt = null;
+        this.renderLeaderboardModal();
+      }
+      return true;
+    }
     if (action === 'navLeft' || action === 'prevTab') {
       const idx = TRACKS.findIndex((t) => t.id === this.activeTrackId);
       const nextIdx = ((idx >= 0 ? idx : 0) - 1 + TRACKS.length) % TRACKS.length;
@@ -779,6 +794,7 @@ export class OverlayUI {
 
   private renderLeaderboardModal(): void {
     const entries = this.leaderboard.getEntries(this.activeTrackId, this.activeMode);
+    const totalEntries = this.leaderboard.getTotalEntryCount();
     const activeTrack = getTrack(this.activeTrackId);
     const trackTabs = TRACKS.map((track) => `
       <button type="button" class="rl-tab ${track.id === this.activeTrackId ? 'active rl-focused' : ''}" data-lb-track="${track.id}">
@@ -792,6 +808,10 @@ export class OverlayUI {
       </button>
     `).join('');
 
+    const clearAllPopupHtml = this.clearAllPrompt
+      ? this.renderClearAllPopupHtml(this.clearAllPrompt, totalEntries)
+      : '';
+
     this.modalBackdrop.classList.remove('hidden');
     this.modalBackdrop.innerHTML = `
       <div class="rl-modal rl-modal-leaderboard">
@@ -804,7 +824,10 @@ export class OverlayUI {
               <h2 class="rl-title">TOP ${LEADERBOARD_DISPLAY_LIMIT} STANDINGS</h2>
             </div>
           </div>
-          <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">B / ESC</span></button>
+          <div class="rl-header-actions">
+            <button type="button" class="rl-close-btn rl-clear-btn" data-lb-clear-all ${totalEntries === 0 ? 'disabled' : ''}>CLEAR ALL</button>
+            <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">B / ESC</span></button>
+          </div>
         </div>
         <div class="rl-filter-bar">
           <div class="rl-tabs-group">${trackTabs}</div>
@@ -818,10 +841,16 @@ export class OverlayUI {
           <span><kbd>START / T</kbd> TRACKS</span>
           <span><kbd>B / ESC</kbd> CLOSE</span>
         </div>
+        ${clearAllPopupHtml}
       </div>
     `;
 
     this.modalBackdrop.querySelector('[data-close]')?.addEventListener('click', () => this.close());
+    this.modalBackdrop.querySelector('[data-lb-clear-all]')?.addEventListener('click', () => {
+      if (this.leaderboard.getTotalEntryCount() === 0) return;
+      this.clearAllPrompt = { input: '', error: '' };
+      this.renderLeaderboardModal();
+    });
     this.modalBackdrop.querySelectorAll<HTMLButtonElement>('[data-lb-track]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.activeTrackId = btn.dataset.lbTrack as TrackId;
@@ -834,7 +863,92 @@ export class OverlayUI {
         this.renderLeaderboardModal();
       });
     });
+
+    const clearInput = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-clear-confirm-input');
+    const clearConfirmBtn = this.modalBackdrop.querySelector<HTMLButtonElement>('[data-clear-confirm]');
+    if (clearInput) {
+      clearInput.focus();
+      clearInput.addEventListener('input', () => {
+        if (!this.clearAllPrompt) return;
+        this.clearAllPrompt.input = clearInput.value;
+        this.clearAllPrompt.error = '';
+        const matches = clearInput.value.trim() === 'DELETE';
+        if (clearConfirmBtn) clearConfirmBtn.disabled = !matches;
+      });
+      clearInput.addEventListener('keydown', (event) => {
+        if (event.code === 'Escape') {
+          event.preventDefault();
+          this.clearAllPrompt = null;
+          this.renderLeaderboardModal();
+        }
+      });
+    }
+    this.modalBackdrop.querySelector<HTMLFormElement>('[data-clear-form]')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      this.submitClearAll();
+    });
+    this.modalBackdrop.querySelector('[data-clear-cancel]')?.addEventListener('click', () => {
+      this.clearAllPrompt = null;
+      this.renderLeaderboardModal();
+    });
     this.scheduleFitActiveModal();
+  }
+
+  private submitClearAll(): void {
+    const prompt = this.clearAllPrompt;
+    if (!prompt) return;
+    const inputEl = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-clear-confirm-input');
+    const raw = (inputEl?.value ?? prompt.input).trim();
+    if (raw !== 'DELETE') {
+      prompt.input = inputEl?.value ?? prompt.input;
+      prompt.error = 'TYPE "DELETE" EXACTLY TO CONFIRM';
+      this.renderLeaderboardModal();
+      return;
+    }
+    this.leaderboard.clearAll();
+    this.clearAllPrompt = null;
+    this.renderLeaderboardModal();
+  }
+
+  private renderClearAllPopupHtml(prompt: ClearAllPromptState, totalEntries: number): string {
+    const matches = prompt.input.trim() === 'DELETE';
+    return `
+      <div class="rl-dup-overlay" role="dialog" aria-modal="true" aria-label="Confirm clear all leaderboard records">
+        <div class="rl-dup-dialog rl-clear-dialog">
+          <div class="rl-dup-head">
+            <div>
+              <div class="rl-kicker rl-kicker-danger">CONFIRMATION REQUIRED</div>
+              <h3 class="rl-dup-title">CLEAR ALL LEADERBOARD RECORDS?</h3>
+            </div>
+            <span class="rl-dup-pill is-danger">${totalEntries} ${totalEntries === 1 ? 'RECORD' : 'RECORDS'}</span>
+          </div>
+
+          <p class="rl-dup-copy">
+            This will permanently delete <strong>all saved records</strong> across every track and mode on this board.
+            Type <strong>DELETE</strong> below to confirm.
+          </p>
+
+          <form class="rl-dup-rename-form rl-clear-form ${prompt.error ? 'has-error' : ''}" data-clear-form>
+            <label class="rl-dup-rename-label ${prompt.error ? 'is-error' : ''}" for="rl-clear-confirm-input">
+              ${prompt.error ? escapeHtml(prompt.error) : 'TYPE "DELETE" IN ALL CAPS TO UNLOCK'}
+            </label>
+            <div class="rl-dup-rename-controls">
+              <input id="rl-clear-confirm-input" class="rl-tag-input rl-dup-input" type="text" maxlength="12" placeholder="DELETE" value="${escapeHtml(prompt.input)}" autocomplete="off" spellcheck="false" />
+              <button type="submit" class="rl-btn rl-btn-danger" data-clear-confirm ${matches ? '' : 'disabled'}>
+                <span>DELETE ALL</span>
+              </button>
+            </div>
+          </form>
+
+          <div class="rl-dup-footer">
+            <span class="rl-dup-hint">THIS ACTION CANNOT BE UNDONE</span>
+            <button type="button" class="rl-btn rl-btn-ghost" data-clear-cancel>
+              <span>CANCEL</span><span class="rl-btn-key">ESC</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   private renderResultsModal(): void {
