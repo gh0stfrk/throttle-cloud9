@@ -26,6 +26,46 @@ import {
 
 export type OverlayScreen = 'none' | 'attract' | 'pause' | 'tracks' | 'leaderboard' | 'results';
 
+/** Generic Xbox-layout gamepad (offset sticks, ABXY diamond), drawn in code with no brand logo. */
+const ATTRACT_CONTROLLER_ICON = `
+  <svg class="rl-attract-input-icon rl-attract-input-icon-pad" viewBox="-1 0 34 22" fill="none" aria-hidden="true">
+    <path d="M9 3h14c4 0 6.5 2 7.6 6l1.2 6.5c.6 3.4-1.3 5.5-3.8 5.5-1.7 0-2.8-1-3.8-2.6l-1.4-2.2c-.6-.9-1.5-1.4-2.6-1.4h-8.4c-1.1 0-2 .5-2.6 1.4l-1.4 2.2c-1 1.6-2.1 2.6-3.8 2.6-2.5 0-4.4-2.1-3.8-5.5l1.2-6.5C2.5 5 5 3 9 3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+    <path d="M8 1.6h4M20 1.6h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+    <circle cx="8.6" cy="8.4" r="2.1" stroke="currentColor" stroke-width="1.3" />
+    <circle cx="20" cy="12" r="1.9" stroke="currentColor" stroke-width="1.3" />
+    <path d="M12.5 10.1v3.8M10.6 12h3.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+    <circle cx="16" cy="6.6" r="1.1" fill="currentColor" />
+    <circle cx="24" cy="6.3" r="1" fill="currentColor" />
+    <circle cx="21.9" cy="8.4" r="1" fill="currentColor" />
+    <circle cx="26.1" cy="8.4" r="1" fill="currentColor" />
+    <circle cx="24" cy="10.5" r="1" fill="currentColor" />
+  </svg>
+`;
+
+/** Compact keyboard with square keycaps and a space bar, drawn in code. */
+const ATTRACT_KEYBOARD_ICON = `
+  <svg class="rl-attract-input-icon rl-attract-input-icon-kb" viewBox="0 0 30 20" fill="none" aria-hidden="true">
+    <rect x="1" y="1" width="28" height="18" rx="1.5" stroke="currentColor" stroke-width="1.6" />
+    <g fill="currentColor">
+      <rect x="4" y="4.4" width="2.6" height="2.6" />
+      <rect x="8" y="4.4" width="2.6" height="2.6" />
+      <rect x="12" y="4.4" width="2.6" height="2.6" />
+      <rect x="16" y="4.4" width="2.6" height="2.6" />
+      <rect x="20" y="4.4" width="2.6" height="2.6" />
+      <rect x="24" y="4.4" width="2.6" height="2.6" />
+      <rect x="4" y="8.6" width="2.6" height="2.6" />
+      <rect x="8" y="8.6" width="2.6" height="2.6" />
+      <rect x="12" y="8.6" width="2.6" height="2.6" />
+      <rect x="16" y="8.6" width="2.6" height="2.6" />
+      <rect x="20" y="8.6" width="2.6" height="2.6" />
+      <rect x="24" y="8.6" width="2.6" height="2.6" />
+      <rect x="4" y="12.8" width="2.6" height="2.6" />
+      <rect x="8" y="12.8" width="14.6" height="2.6" />
+      <rect x="24" y="12.8" width="2.6" height="2.6" />
+    </g>
+  </svg>
+`;
+
 type ResultsActionId = 'tagInput' | 'save' | 'restart' | 'next' | 'tracks';
 type PauseActionId = 'resume' | 'restart' | 'mode' | 'tracks' | 'leaderboard' | 'mute';
 type DuplicatePromptActionId = 'confirm' | 'renameInput' | 'rename' | 'cancel';
@@ -794,9 +834,9 @@ export class OverlayUI {
           <span class="rl-attract-cta-sub">START YOUR RUN</span>
         </button>
         <div class="rl-attract-inputs" aria-label="Supported input devices">
-          <span class="rl-attract-input-pill"><span class="rl-attract-input-dot"></span>CONTROLLER READY</span>
+          <span class="rl-attract-input-pill">${ATTRACT_CONTROLLER_ICON}<span>CONTROLLER READY</span></span>
           <span class="rl-attract-input-sep">+</span>
-          <span class="rl-attract-input-pill"><span class="rl-attract-input-dot"></span>KEYBOARD READY</span>
+          <span class="rl-attract-input-pill">${ATTRACT_KEYBOARD_ICON}<span>KEYBOARD READY</span></span>
         </div>
         <div class="rl-attract-sponsors-panel" aria-label="Event sponsors">
           <div class="rl-attract-sponsors-head">

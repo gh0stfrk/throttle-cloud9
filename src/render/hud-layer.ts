@@ -116,8 +116,8 @@ export class HudLayer extends Container {
       style: {
         fill: DISPLAY.palette.mutedText,
         fontFamily: displayFont,
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: 18,
+        fontWeight: '700',
         letterSpacing: 2.2,
         padding: 4,
       },
@@ -536,7 +536,7 @@ export class HudLayer extends Container {
     const s = m.scale;
 
     // Top-left score + mode block (frameless)
-    this.modeTrackText.style.fontSize = Math.max(6, Math.round(12 * s));
+    this.modeTrackText.style.fontSize = Math.max(8, Math.round(18 * s));
     this.modeTrackText.style.letterSpacing = 2.2 * s;
     this.scoreValueText.style.fontSize = Math.max(10, Math.round(38 * s));
     this.scoreUnitText.style.fontSize = Math.max(6, Math.round(13 * s));
@@ -544,7 +544,7 @@ export class HudLayer extends Container {
 
     const textLeft = m.scoreBlock.x + Math.round(14 * s);
     this.modeTrackText.position.set(textLeft, m.scoreBlock.y);
-    this.scoreValueText.position.set(textLeft - 2 * s, m.scoreBlock.y + Math.round(14 * s));
+    this.scoreValueText.position.set(textLeft - 2 * s, m.scoreBlock.y + Math.round(20 * s));
     this.scoreUnitText.position.set(
       this.scoreValueText.x + this.scoreValueText.width + 6 * s,
       this.scoreValueText.y + Math.round(21 * s),
@@ -645,7 +645,7 @@ export class HudLayer extends Container {
     const s = m.scale;
     const x = m.scoreBlock.x;
     const y = m.scoreBlock.y + 2;
-    const h = Math.round(50 * s);
+    const h = Math.round(56 * s);
     const skew = Math.round(6 * s);
     const w = Math.max(3, Math.round(4 * s));
 
