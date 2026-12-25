@@ -179,6 +179,7 @@ async function startGame(): Promise<void> {
   };
 
   const handleActionKeys = (event: KeyboardEvent): void => {
+    inputController.markKeyboardUsed();
     if (event.repeat) return;
     if (attract.isAttractMode) {
       if (event.code === 'F1') {
@@ -273,6 +274,7 @@ async function startGame(): Promise<void> {
   };
   window.addEventListener('keydown', handleActionKeys);
   window.addEventListener('pointerdown', () => {
+    inputController.markKeyboardUsed();
     unlockAudio();
     if (!attract.isAttractMode) {
       attract.recordActivity();
@@ -285,20 +287,24 @@ async function startGame(): Promise<void> {
     const frameDt = Math.max(0, (timestamp - lastTime) / 1000);
     lastTime = timestamp;
 
-    const gamepadConnected = inputController.isGamepadConnected();
-    overlay.setGamepadConnected(gamepadConnected);
-    view.setGamepadConnected(gamepadConnected);
-
     const padActions = inputController.readMenuActions(frameDt);
+    const inputDevice = inputController.getLastInputDevice();
+    overlay.setInputDevice(inputDevice);
+    view.setInputDevice(inputDevice);
+
     if (attract.isAttractMode) {
       if (padActions.length > 0 || inputController.isAnyGamepadInputActive()) {
+        overlay.setInputDevice(inputController.getLastInputDevice());
+        view.setInputDevice(inputController.getLastInputDevice());
         wakeFromAttract();
       }
     } else {
       for (const action of padActions) {
         attract.recordActivity();
         unlockAudio();
-        if (overlay.isOpen()) {
+        if (action === 'mute') {
+          overlay.setAudioMuted(audio.toggleMute());
+        } else if (overlay.isOpen()) {
           overlay.handleAction(action);
         } else if (action === 'restart') {
           restartRun();

@@ -1,6 +1,7 @@
 import { Container, FillGradient, Graphics, Sprite, Text } from 'pixi.js';
 import type { GameAssets } from '../assets/registry';
 import { DISPLAY, getModeLabel } from '../config';
+import type { InputDevice } from '../platform/gamepad-actions';
 import type { TrackDefinition } from '../sim/course';
 import type { SimulationEvent, SimulationSnapshot } from '../sim/sim';
 import { easeOutBack, type FeedbackFrameState } from './feedback';
@@ -99,6 +100,7 @@ export class HudLayer extends Container {
   private lastCheckpointsPassed = -1;
   private elapsedSeconds = 0;
   private lastClutchHintTime = -10;
+  private inputDevice: InputDevice = 'keyboard';
 
   constructor(track: TrackDefinition, assets: GameAssets) {
     super();
@@ -307,8 +309,12 @@ export class HudLayer extends Container {
     }
   }
 
-  setGamepadConnected(_connected: boolean): void {
-    // Controls prompt lives in the minimal bottom-left quickbar (OverlayUI)
+  setInputDevice(device: InputDevice): void {
+    if (this.inputDevice === device) return;
+    this.inputDevice = device;
+    if (this.lastStalledState) {
+      this.updateStatusPill(this.lastStalledState, this.lastWheelieState, this.lastNosieState);
+    }
   }
 
   triggerEvents(events: readonly SimulationEvent[], width: number, height: number): void {
@@ -332,7 +338,8 @@ export class HudLayer extends Container {
       } else if (event === 'shiftBlocked') {
         if (this.elapsedSeconds - this.lastClutchHintTime >= 0.7) {
           this.lastClutchHintTime = this.elapsedSeconds;
-          this.spawnCallout('HOLD CLUTCH', 'TO SHIFT', DISPLAY.palette.amber, width * 0.5, height * 0.26);
+          const clutchKey = this.inputDevice === 'gamepad' ? 'A' : 'SPACE';
+          this.spawnCallout(`HOLD CLUTCH [${clutchKey}]`, 'TO SHIFT', DISPLAY.palette.amber, width * 0.5, height * 0.26);
         }
       } else if (event === 'crash') {
         this.spawnCallout('CRASH', 'RESPAWN', DISPLAY.palette.pink, width * 0.5, height * 0.24);
@@ -798,7 +805,8 @@ export class HudLayer extends Container {
     }
 
     const s = this.layoutMetrics.scale;
-    const label = stalled ? 'HOLD CLUTCH' : wheelie ? 'WHEELIE' : 'NOSIE';
+    const clutchKey = this.inputDevice === 'gamepad' ? 'A' : 'SPACE';
+    const label = stalled ? `HOLD CLUTCH [${clutchKey}]` : wheelie ? 'WHEELIE' : 'NOSIE';
     const accent = stalled ? DISPLAY.palette.amber : DISPLAY.palette.blue;
     this.statusPillText.text = label;
     this.statusPillText.style.fill = DISPLAY.palette.nightNavy;

@@ -1,5 +1,7 @@
 import { GAMEPAD } from '../config';
 
+export type InputDevice = 'keyboard' | 'gamepad';
+
 export type GamepadAction =
   | 'confirm'
   | 'back'
@@ -7,6 +9,7 @@ export type GamepadAction =
   | 'mode'
   | 'tracks'
   | 'leaderboard'
+  | 'mute'
   | 'prevTab'
   | 'nextTab'
   | 'navUp'
@@ -33,6 +36,7 @@ const EDGE_BUTTON_MAP: readonly { readonly index: number; readonly action: Gamep
   { index: GAMEPAD.buttons.mode, action: 'mode' },
   { index: GAMEPAD.buttons.tracks, action: 'tracks' },
   { index: GAMEPAD.buttons.leaderboard, action: 'leaderboard' },
+  { index: GAMEPAD.buttons.mute, action: 'mute' },
   { index: GAMEPAD.buttons.shiftDown, action: 'prevTab' },
   { index: GAMEPAD.buttons.shiftUp, action: 'nextTab' },
 ];
@@ -48,6 +52,25 @@ export function getGamepadButtonValue(button: GamepadButtonLike | undefined): nu
 export function applyStickDeadZone(value: number, deadZone: number = GAMEPAD.rideDeadZone): number {
   if (Math.abs(value) <= deadZone) return 0;
   return (Math.sign(value) * (Math.abs(value) - deadZone)) / (1 - deadZone);
+}
+
+/**
+ * Returns true if any button is pressed or any analog trigger/stick exceeds deadzone.
+ */
+export function hasGamepadActivity(
+  pad: GamepadSnapshot | null,
+  axisThreshold: number = GAMEPAD.menuAxisThreshold,
+): boolean {
+  if (!pad) return false;
+  for (const button of pad.buttons ?? []) {
+    if (isGamepadButtonPressed(button) || getGamepadButtonValue(button) > 0.15) {
+      return true;
+    }
+  }
+  for (const axis of pad.axes ?? []) {
+    if (Math.abs(axis) >= axisThreshold) return true;
+  }
+  return false;
 }
 
 /**

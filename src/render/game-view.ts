@@ -3,6 +3,7 @@ import type { GameAssets } from '../assets/registry';
 import { DISPLAY, SKILLS } from '../config';
 import type { TrackDefinition } from '../sim/course';
 import type { Simulation, SimulationEvent, SimulationSnapshot } from '../sim/sim';
+import type { InputDevice } from '../platform/gamepad-actions';
 import { BikeRig } from './bike-rig';
 import { CameraController, type PredictedLanding } from './camera-controller';
 import { FeedbackController, type FeedbackFrameState } from './feedback';
@@ -69,8 +70,8 @@ export class GameView {
     this.reset();
   }
 
-  setGamepadConnected(connected: boolean): void {
-    this.hudLayer.setGamepadConnected(connected);
+  setInputDevice(device: InputDevice): void {
+    this.hudLayer.setInputDevice(device);
   }
 
   setHudVisible(visible: boolean): void {

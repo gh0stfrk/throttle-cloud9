@@ -4,8 +4,10 @@ import {
   applyStickDeadZone,
   GamepadActionTracker,
   getGamepadButtonValue,
+  hasGamepadActivity,
   isGamepadButtonPressed,
   type GamepadAction,
+  type InputDevice,
 } from './gamepad-actions';
 import {
   HapticsController,
@@ -32,6 +34,7 @@ export class InputController {
   private shiftDownPending = false;
   private padShiftUpHeld = false;
   private padShiftDownHeld = false;
+  private lastInputDevice: InputDevice = 'keyboard';
 
   constructor() {
     window.addEventListener('keydown', this.handleKeyDown);
@@ -43,20 +46,27 @@ export class InputController {
     return this.getGamepad() !== null;
   }
 
+  getLastInputDevice(): InputDevice {
+    return this.lastInputDevice;
+  }
+
+  markKeyboardUsed(): void {
+    this.lastInputDevice = 'keyboard';
+  }
+
   isAnyGamepadInputActive(): boolean {
-    const pad = this.getGamepad();
-    if (!pad) return false;
-    for (const button of pad.buttons) {
-      if (isGamepadButtonPressed(button)) return true;
-    }
-    for (const axis of pad.axes) {
-      if (Math.abs(axis) >= GAMEPAD.menuAxisThreshold) return true;
-    }
-    return false;
+    const active = hasGamepadActivity(this.getGamepad(), GAMEPAD.menuAxisThreshold);
+    if (active) this.lastInputDevice = 'gamepad';
+    return active;
   }
 
   readMenuActions(dtSeconds: number): GamepadAction[] {
-    return this.actionTracker.poll(this.getGamepad(), dtSeconds);
+    const pad = this.getGamepad();
+    const actions = this.actionTracker.poll(pad, dtSeconds);
+    if (actions.length > 0 || hasGamepadActivity(pad, GAMEPAD.menuAxisThreshold)) {
+      this.lastInputDevice = 'gamepad';
+    }
+    return actions;
   }
 
   /**
@@ -110,6 +120,17 @@ export class InputController {
     const keyboardLean = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight'))
       - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const padLean = applyStickDeadZone(axes[GAMEPAD.axes.leftX] ?? 0);
+    if (
+      padThrottle > 0.08
+      || padBrake > 0.08
+      || Math.abs(padLean) > 0
+      || padClutch > 0.08
+      || padBoost
+      || padShiftUp
+      || padShiftDown
+    ) {
+      this.lastInputDevice = 'gamepad';
+    }
     const lean = Math.abs(keyboardLean) > Math.abs(padLean) ? keyboardLean : padLean;
     const input: InputState = {
       throttle: Math.max(Number(this.keys.has('KeyW') || this.keys.has('ArrowUp')), padThrottle),
@@ -193,6 +214,7 @@ export class InputController {
   }
 
   private handleKeyDown = (event: KeyboardEvent): void => {
+    this.lastInputDevice = 'keyboard';
     const target = event.target;
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
     if (isGameKey(event.code)) event.preventDefault();

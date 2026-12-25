@@ -3,6 +3,7 @@ import { GAMEPAD } from '../src/config';
 import {
   applyStickDeadZone,
   GamepadActionTracker,
+  hasGamepadActivity,
   type GamepadButtonLike,
   type GamepadSnapshot,
 } from '../src/platform/gamepad-actions';
@@ -38,6 +39,7 @@ describe('GamepadActionTracker', () => {
         GAMEPAD.buttons.mode,
         GAMEPAD.buttons.tracks,
         GAMEPAD.buttons.leaderboard,
+        GAMEPAD.buttons.mute,
         GAMEPAD.buttons.shiftDown,
         GAMEPAD.buttons.shiftUp,
       ]),
@@ -50,6 +52,7 @@ describe('GamepadActionTracker', () => {
       'mode',
       'tracks',
       'leaderboard',
+      'mute',
       'prevTab',
       'nextTab',
     ]);
@@ -84,5 +87,12 @@ describe('GamepadActionTracker', () => {
     expect(applyStickDeadZone(1)).toBeCloseTo(1, 5);
     expect(applyStickDeadZone(-1)).toBeCloseTo(-1, 5);
     expect(applyStickDeadZone(0.56)).toBeGreaterThan(0.4);
+  });
+
+  it('detects gamepad activity only when buttons or sticks exceed deadzone', () => {
+    expect(hasGamepadActivity(null)).toBe(false);
+    expect(hasGamepadActivity(makePad([], [0.1, -0.1]))).toBe(false);
+    expect(hasGamepadActivity(makePad([GAMEPAD.buttons.mute]))).toBe(true);
+    expect(hasGamepadActivity(makePad([], [0.75, 0]))).toBe(true);
   });
 });

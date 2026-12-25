@@ -1670,3 +1670,40 @@ canvas {
   cursor: not-allowed;
   filter: grayscale(0.4);
 }
+
+/* ── Attract Waiting Screen Dual-Input Badges ─────────────────────────────── */
+.rl-attract-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(10px * var(--rl-attract-scale));
+}
+
+.rl-attract-input-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(7px * var(--rl-attract-scale));
+  padding: calc(6px * var(--rl-attract-scale)) calc(14px * var(--rl-attract-scale));
+  border-radius: 999px;
+  background: rgba(6, 16, 31, 0.82);
+  border: 1px solid rgba(0, 174, 239, 0.42);
+  color: #cfe3f6;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: calc(11px * var(--rl-attract-scale));
+  letter-spacing: calc(1.3px * var(--rl-attract-scale));
+}
+
+.rl-attract-input-dot {
+  width: calc(7px * var(--rl-attract-scale));
+  height: calc(7px * var(--rl-attract-scale));
+  border-radius: 50%;
+  background: #00aeef;
+  box-shadow: 0 0 calc(8px * var(--rl-attract-scale)) #00aeef;
+}
+
+.rl-attract-input-sep {
+  color: rgba(143, 180, 216, 0.65);
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: calc(12px * var(--rl-attract-scale));
+}

@@ -255,6 +255,7 @@ export const GAMEPAD = {
     throttle: 7,    // RT / R2
     leaderboard: 8, // View / Back / Select (Toggle Leaderboard)
     tracks: 9,      // Menu / Start (Toggle Tracks menu)
+    mute: 11,       // R3 / Right Stick Click (Toggle SFX mute)
     dpadUp: 12,
     dpadDown: 13,
     dpadLeft: 14,

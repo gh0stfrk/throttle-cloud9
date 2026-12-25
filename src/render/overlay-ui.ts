@@ -4,7 +4,7 @@ import { getModeLabel } from '../config';
 import { getTrack, TRACKS, type TrackId } from '../sim/course';
 import type { RideMode } from '../sim/input';
 import type { SimulationSnapshot } from '../sim/sim';
-import type { GamepadAction } from '../platform/gamepad-actions';
+import type { GamepadAction, InputDevice } from '../platform/gamepad-actions';
 import {
   isBetterRun,
   MAX_PLAYER_NAME_LENGTH,
@@ -56,7 +56,7 @@ export class OverlayUI {
   private screen: OverlayScreen = 'none';
   private activeTrackId: TrackId = TRACKS[0].id;
   private activeMode: RideMode = 'rookie';
-  private gamepadConnected = false;
+  private inputDevice: InputDevice = 'keyboard';
   private audioMuted = false;
   private focusedTrackIndex = 0;
   private focusedResultsAction: ResultsActionId = 'restart';
@@ -141,13 +141,22 @@ export class OverlayUI {
     return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
   }
 
-  setGamepadConnected(connected: boolean): void {
-    if (this.gamepadConnected === connected) return;
-    this.gamepadConnected = connected;
+  setInputDevice(device: InputDevice): void {
+    if (this.inputDevice === device) return;
+    this.inputDevice = device;
     this.renderQuickBar();
-    if (this.screen === 'attract') {
-      this.renderAttractLayer();
+    if (this.isTypingInInput()) return;
+    if (this.screen === 'tracks') {
+      this.renderTracksModal();
+    } else if (this.screen === 'leaderboard') {
+      this.renderLeaderboardModal();
+    } else if (this.screen === 'results') {
+      this.renderResultsModal();
     }
+  }
+
+  private keyHint(keyboardKey: string, gamepadButton: string): string {
+    return this.inputDevice === 'gamepad' ? gamepadButton : keyboardKey;
   }
 
   setIdleWarning(secondsLeft: number | null): void {
@@ -319,13 +328,14 @@ export class OverlayUI {
   }
 
   private renderQuickBar(): void {
-    const tracksKey = this.gamepadConnected ? 'START' : 'T';
-    const boardKey = this.gamepadConnected ? 'VIEW' : 'L';
+    const tracksKey = this.keyHint('T', 'START');
+    const boardKey = this.keyHint('L', 'VIEW');
+    const soundKey = this.keyHint('U', 'R3');
     const soundLabel = this.audioMuted ? 'MUTED' : 'SFX';
     this.quickBar.innerHTML = `
       <button type="button" class="rl-mini-trigger" data-action="tracks"><span class="rl-keycap">${tracksKey}</span><span>TRACKS</span></button>
       <button type="button" class="rl-mini-trigger" data-action="leaderboard"><span class="rl-keycap">${boardKey}</span><span>BOARD</span></button>
-      <button type="button" class="rl-mini-trigger ${this.audioMuted ? 'is-muted' : ''}" data-action="mute"><span class="rl-keycap">U</span><span>${soundLabel}</span></button>
+      <button type="button" class="rl-mini-trigger ${this.audioMuted ? 'is-muted' : ''}" data-action="mute"><span class="rl-keycap">${soundKey}</span><span>${soundLabel}</span></button>
     `;
   }
 
@@ -552,10 +562,6 @@ export class OverlayUI {
       </div>
     `).join('');
 
-    const promptSub = this.gamepadConnected
-      ? 'PRESS ANY CONTROLLER BUTTON TO RIDE'
-      : 'PRESS ANY KEY OR CLICK TO RIDE';
-
     this.attractLayer.innerHTML = `
       <div class="rl-attract-top">
         <div class="rl-attract-brand">
@@ -569,9 +575,14 @@ export class OverlayUI {
       </div>
       <div class="rl-attract-bottom">
         <button type="button" class="rl-attract-cta" data-attract-start>
-          <span class="rl-attract-cta-main">PRESS ANY BUTTON</span>
-          <span class="rl-attract-cta-sub">${promptSub}</span>
+          <span class="rl-attract-cta-main">PRESS ANY BUTTON OR KEY</span>
+          <span class="rl-attract-cta-sub">START YOUR RUN</span>
         </button>
+        <div class="rl-attract-inputs" aria-label="Supported input devices">
+          <span class="rl-attract-input-pill"><span class="rl-attract-input-dot"></span>CONTROLLER READY</span>
+          <span class="rl-attract-input-sep">+</span>
+          <span class="rl-attract-input-pill"><span class="rl-attract-input-dot"></span>KEYBOARD READY</span>
+        </div>
         <div class="rl-attract-sponsors">${sponsorsHtml}</div>
       </div>
     `;
@@ -759,17 +770,17 @@ export class OverlayUI {
             </div>
           </div>
           <div class="rl-header-actions">
-            <button type="button" class="rl-close-btn rl-mode-btn" data-toggle-mode>${getModeLabel(this.activeMode)} <span class="rl-btn-key">Y / M</span></button>
-            <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">B / ESC</span></button>
+            <button type="button" class="rl-close-btn rl-mode-btn" data-toggle-mode>${getModeLabel(this.activeMode)} <span class="rl-btn-key">${this.keyHint('M', 'Y')}</span></button>
+            <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">${this.keyHint('ESC', 'B')}</span></button>
           </div>
         </div>
         <div class="rl-track-grid">${cardsHtml}</div>
         <div class="rl-modal-hints">
-          <span><kbd>D-PAD</kbd> MOVE</span>
-          <span><kbd>A</kbd> SELECT</span>
-          <span><kbd>Y</kbd> MODE</span>
-          <span><kbd>X</kbd> RESTART</span>
-          <span><kbd>B</kbd> CLOSE</span>
+          <span><kbd>${this.keyHint('← / →', 'D-PAD')}</kbd> MOVE</span>
+          <span><kbd>${this.keyHint('ENTER', 'A')}</kbd> SELECT</span>
+          <span><kbd>${this.keyHint('M', 'Y')}</kbd> MODE</span>
+          <span><kbd>${this.keyHint('R', 'X')}</kbd> RESTART</span>
+          <span><kbd>${this.keyHint('ESC', 'B')}</kbd> CLOSE</span>
         </div>
       </div>
     `;
@@ -827,7 +838,7 @@ export class OverlayUI {
           </div>
           <div class="rl-header-actions">
             <button type="button" class="rl-close-btn rl-clear-btn" data-lb-clear-all ${totalEntries === 0 ? 'disabled' : ''}>CLEAR ALL</button>
-            <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">B / ESC</span></button>
+            <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">${this.keyHint('ESC', 'B')}</span></button>
           </div>
         </div>
         <div class="rl-filter-bar">
@@ -836,11 +847,11 @@ export class OverlayUI {
         </div>
         ${renderLeaderboardTowerHtml(entries, null, 'full')}
         <div class="rl-modal-hints">
-          <span><kbd>LB / RB</kbd> TRACK</span>
-          <span><kbd>Y</kbd> MODE</span>
-          <span><kbd>X / R</kbd> RESTART</span>
-          <span><kbd>START / T</kbd> TRACKS</span>
-          <span><kbd>B / ESC</kbd> CLOSE</span>
+          <span><kbd>${this.keyHint('← / →', 'LB / RB')}</kbd> TRACK</span>
+          <span><kbd>${this.keyHint('M', 'Y')}</kbd> MODE</span>
+          <span><kbd>${this.keyHint('R', 'X')}</kbd> RESTART</span>
+          <span><kbd>${this.keyHint('T', 'START')}</kbd> TRACKS</span>
+          <span><kbd>${this.keyHint('ESC', 'B')}</kbd> CLOSE</span>
         </div>
         ${clearAllPopupHtml}
       </div>
@@ -944,7 +955,7 @@ export class OverlayUI {
           <div class="rl-dup-footer">
             <span class="rl-dup-hint">THIS ACTION CANNOT BE UNDONE</span>
             <button type="button" class="rl-btn rl-btn-ghost" data-clear-cancel>
-              <span>CANCEL</span><span class="rl-btn-key">ESC</span>
+              <span>CANCEL</span><span class="rl-btn-key">${this.keyHint('ESC', 'B')}</span>
             </button>
           </div>
         </div>
@@ -1098,18 +1109,18 @@ export class OverlayUI {
 
         <div class="rl-results-footer">
           <div class="rl-footer-hints">
-            <span><kbd>D-PAD</kbd> + <kbd>A</kbd> SELECT</span>
-            <span><kbd>B / ESC</kbd> CLOSE</span>
+            <span><kbd>${this.keyHint('← / →', 'D-PAD')}</kbd> + <kbd>${this.keyHint('ENTER', 'A')}</kbd> SELECT</span>
+            <span><kbd>${this.keyHint('ESC', 'B')}</kbd> CLOSE</span>
           </div>
           <div class="rl-actions-row">
             <button type="button" class="rl-btn rl-btn-blue ${this.focusedResultsAction === 'restart' ? 'rl-focused' : ''}" data-res-restart>
-              <span>RACE AGAIN</span><span class="rl-btn-key">X / R</span>
+              <span>RACE AGAIN</span><span class="rl-btn-key">${this.keyHint('R', 'X')}</span>
             </button>
             <button type="button" class="rl-btn rl-btn-amber ${this.focusedResultsAction === 'next' ? 'rl-focused' : ''}" data-res-next>
-              <span>NEXT TRACK</span><span class="rl-btn-key">Y / N</span>
+              <span>NEXT TRACK</span><span class="rl-btn-key">${this.keyHint('N', 'Y')}</span>
             </button>
             <button type="button" class="rl-btn rl-btn-ghost ${this.focusedResultsAction === 'tracks' ? 'rl-focused' : ''}" data-res-tracks>
-              <span>TRACKS</span><span class="rl-btn-key">START / T</span>
+              <span>TRACKS</span><span class="rl-btn-key">${this.keyHint('T', 'START')}</span>
             </button>
           </div>
         </div>
@@ -1247,9 +1258,9 @@ export class OverlayUI {
           </form>
 
           <div class="rl-dup-footer">
-            <span class="rl-dup-hint"><kbd>D-PAD</kbd> + <kbd>A</kbd> SELECT · <kbd>B / ESC</kbd> BACK</span>
+            <span class="rl-dup-hint"><kbd>${this.keyHint('← / →', 'D-PAD')}</kbd> + <kbd>${this.keyHint('ENTER', 'A')}</kbd> SELECT · <kbd>${this.keyHint('ESC', 'B')}</kbd> BACK</span>
             <button type="button" class="rl-btn rl-btn-ghost ${prompt.focusedAction === 'cancel' ? 'rl-focused' : ''}" data-dup-cancel>
-              <span>CANCEL</span><span class="rl-btn-key">B / ESC</span>
+              <span>CANCEL</span><span class="rl-btn-key">${this.keyHint('ESC', 'B')}</span>
             </button>
           </div>
         </div>
