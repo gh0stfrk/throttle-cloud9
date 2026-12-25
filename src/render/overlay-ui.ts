@@ -1,5 +1,6 @@
 import brandLogoUrl from '../assets/svg/brand-logo.svg';
 import { SPONSORS } from '../assets/manifest';
+import { getModeLabel } from '../config';
 import { getTrack, TRACKS, type TrackId } from '../sim/course';
 import type { RideMode } from '../sim/input';
 import type { SimulationSnapshot } from '../sim/sim';
@@ -753,12 +754,12 @@ export class OverlayUI {
             <img class="rl-brand-logo" src="${brandLogoUrl}" alt="THROTTLE" />
             <span class="rl-brand-sep"></span>
             <div>
-              <div class="rl-kicker">SELECT CIRCUIT · ${this.activeMode.toUpperCase()}</div>
+              <div class="rl-kicker">SELECT CIRCUIT · ${getModeLabel(this.activeMode)}</div>
               <h2 class="rl-title">RACE TRACKS</h2>
             </div>
           </div>
           <div class="rl-header-actions">
-            <button type="button" class="rl-close-btn rl-mode-btn" data-toggle-mode>${this.activeMode.toUpperCase()} <span class="rl-btn-key">Y / M</span></button>
+            <button type="button" class="rl-close-btn rl-mode-btn" data-toggle-mode>${getModeLabel(this.activeMode)} <span class="rl-btn-key">Y / M</span></button>
             <button type="button" class="rl-close-btn" data-close>CLOSE <span class="rl-btn-key">B / ESC</span></button>
           </div>
         </div>
@@ -804,7 +805,7 @@ export class OverlayUI {
 
     const modeTabs = (['rookie', 'pro'] as const).map((mode) => `
       <button type="button" class="rl-tab rl-tab-mode ${mode === this.activeMode ? 'active' : ''}" data-lb-mode="${mode}">
-        <span>${mode.toUpperCase()}</span>
+        <span>${getModeLabel(mode)}</span>
       </button>
     `).join('');
 
@@ -820,7 +821,7 @@ export class OverlayUI {
             <img class="rl-brand-logo" src="${brandLogoUrl}" alt="THROTTLE" />
             <span class="rl-brand-sep"></span>
             <div>
-              <div class="rl-kicker">${escapeHtml(activeTrack.name)} · ${this.activeMode.toUpperCase()}</div>
+              <div class="rl-kicker">${escapeHtml(activeTrack.name)} · ${getModeLabel(this.activeMode)}</div>
               <h2 class="rl-title">TOP ${LEADERBOARD_DISPLAY_LIMIT} STANDINGS</h2>
             </div>
           </div>
@@ -1010,7 +1011,7 @@ export class OverlayUI {
     if (b.timeBonus > 0) breakdownRows.push(['SPEED BONUS', `+${b.timeBonus.toLocaleString()}`]);
     if (b.parBonus > 0) breakdownRows.push(['BEAT PAR', `+${b.parBonus.toLocaleString()}`, 'amber']);
     if (b.cleanRunBonus > 0) breakdownRows.push(['ZERO CRASH', `+${b.cleanRunBonus.toLocaleString()}`, 'amber']);
-    if (b.proBonus > 0) breakdownRows.push(['PRO +25%', `+${b.proBonus.toLocaleString()}`, 'amber']);
+    if (b.proBonus > 0) breakdownRows.push(['MANUAL +25%', `+${b.proBonus.toLocaleString()}`, 'amber']);
     if (b.crashPenalty > 0) breakdownRows.push(['CRASH PENALTY', `-${b.crashPenalty.toLocaleString()}`, 'pink']);
 
     const breakdownHtml = breakdownRows.map(([label, val, tone]) => `
@@ -1034,7 +1035,7 @@ export class OverlayUI {
             <span class="rl-brand-sep"></span>
             <div class="rl-track-pill">
               <span class="rl-track-pill-name">${escapeHtml(track.name)}</span>
-              <span class="rl-track-pill-mode ${snap.mode === 'pro' ? 'is-pro' : ''}">${snap.mode.toUpperCase()}</span>
+              <span class="rl-track-pill-mode ${snap.mode === 'pro' ? 'is-pro' : ''}">${getModeLabel(snap.mode)}</span>
             </div>
           </div>
           <div class="rl-status-stamp ${finished ? 'is-finish' : 'is-timeout'}">
@@ -1089,7 +1090,7 @@ export class OverlayUI {
           <div class="rl-results-right">
             <div class="rl-section-head">
               <span class="rl-section-title">TOP ${LEADERBOARD_DISPLAY_LIMIT} · ${escapeHtml(track.name)}</span>
-              <span class="rl-section-meta">${snap.mode.toUpperCase()}</span>
+              <span class="rl-section-meta">${getModeLabel(snap.mode)}</span>
             </div>
             ${renderLeaderboardTowerHtml(entries, this.submittedEntryId, 'compact')}
           </div>

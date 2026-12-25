@@ -1,5 +1,14 @@
 export const GAME_NAME = 'Throttle';
 
+export const MODE_LABELS = {
+  rookie: 'AUTO',
+  pro: 'MANUAL',
+} as const;
+
+export function getModeLabel(mode: 'rookie' | 'pro'): 'AUTO' | 'MANUAL' {
+  return MODE_LABELS[mode];
+}
+
 export const PHYSICS = {
   stepSeconds: 1 / 120,
   maxStepsPerFrame: 30,

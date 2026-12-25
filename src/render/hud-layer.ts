@@ -1,6 +1,6 @@
 import { Container, FillGradient, Graphics, Sprite, Text } from 'pixi.js';
 import type { GameAssets } from '../assets/registry';
-import { DISPLAY } from '../config';
+import { DISPLAY, getModeLabel } from '../config';
 import type { TrackDefinition } from '../sim/course';
 import type { SimulationEvent, SimulationSnapshot } from '../sim/sim';
 import { easeOutBack, type FeedbackFrameState } from './feedback';
@@ -110,7 +110,7 @@ export class HudLayer extends Container {
     this.brandLogoSprite = assets.createScreenSprite('brandLogo');
 
     this.modeTrackText = new Text({
-      text: `ROOKIE · ${track.name}`,
+      text: `${getModeLabel('rookie')} · ${track.name}`,
       style: {
         fill: DISPLAY.palette.mutedText,
         fontFamily: displayFont,
@@ -371,7 +371,7 @@ export class HudLayer extends Container {
     // Top-left: Mode accent + score
     if (this.lastMode !== snapshot.mode) {
       this.lastMode = snapshot.mode;
-      const modeLabel = snapshot.mode === 'pro' ? 'PRO' : 'ROOKIE';
+      const modeLabel = getModeLabel(snapshot.mode);
       this.modeTrackText.text = `${modeLabel} · ${this.track.name}`;
       this.drawScoreAccent(snapshot.mode === 'pro' ? DISPLAY.palette.amber : DISPLAY.palette.blue);
     }
