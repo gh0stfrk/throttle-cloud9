@@ -1,5 +1,5 @@
-import { AnimatedSprite, Container, Graphics, Text, type Ticker } from 'pixi.js';
-import { SPONSORS } from '../assets/manifest';
+import { AnimatedSprite, Container, Graphics, Sprite, Text, type Ticker } from 'pixi.js';
+import { getDetailedBannersForTrack, SPONSORS, type DetailedSponsorBanner } from '../assets/manifest';
 import type { GameAssets } from '../assets/registry';
 import { DISPLAY } from '../config';
 import {
@@ -52,6 +52,7 @@ interface LaunchLipBeacon {
 export class RoadLayer extends Container {
   private readonly assets: GameAssets;
   private track: TrackDefinition;
+  private readonly bannersContainer = new Container();
   private readonly propsContainer = new Container();
   private readonly loopsContainer = new Container();
   private readonly roadFill = new Graphics();
@@ -75,6 +76,7 @@ export class RoadLayer extends Container {
     this.assets = assets;
     this.track = track;
     this.addChild(
+      this.bannersContainer,
       this.propsContainer,
       this.loopsContainer,
       this.roadFill,
@@ -101,6 +103,7 @@ export class RoadLayer extends Container {
     this.roadEdgeGlow.clear();
     this.roadEdgeCore.clear();
 
+    for (const child of this.bannersContainer.removeChildren()) child.destroy({ children: true });
     for (const child of this.propsContainer.removeChildren()) child.destroy({ children: true });
     for (const child of this.loopsContainer.removeChildren()) child.destroy({ children: true });
     for (const child of this.streaksContainer.removeChildren()) child.destroy({ children: true });
@@ -529,6 +532,15 @@ export class RoadLayer extends Container {
       const sponsor = SPONSORS[idx % SPONSORS.length];
       this.addSponsorBoard(x, sponsor.name, sponsor.tagline, sponsor.accent);
     });
+
+    // Large background stadium photo banners from sponsors-detailed.json
+    const detailedBanners = getDetailedBannersForTrack(this.track.id);
+    if (detailedBanners.length > 0) {
+      this.track.bannerPositions.forEach((x, idx) => {
+        const banner = detailedBanners[idx % detailedBanners.length];
+        this.addDetailedSponsorBanner(x, banner);
+      });
+    }
   }
 
   private addStopBarrier(x: number): void {
@@ -675,6 +687,115 @@ export class RoadLayer extends Container {
 
     holder.addChild(board, glowStrip, title, sub);
     this.propsContainer.addChild(holder);
+    this.sponsorBoards.push({ x, glowStrip });
+  }
+
+  private addDetailedSponsorBanner(x: number, banner: DetailedSponsorBanner): void {
+    const y = courseHeightAt(x, this.track.points);
+    const accent = Number.parseInt(banner.accent.replace('#', ''), 16);
+    const bg = Number.parseInt(banner.background.replace('#', ''), 16);
+    const w = banner.widthMeters;
+    const h = banner.heightMeters;
+    const baseY = banner.elevationMeters;
+    const halfW = w * 0.5;
+    const legInset = Math.max(0.8, halfW - 1.1);
+
+    const holder = new Container();
+    holder.position.set(x, y);
+
+    const structure = new Graphics();
+    // Twin steel stadium truss towers anchored behind the road
+    structure.rect(-legInset - 0.14, -4.5, 0.28, baseY + 4.7).fill(DISPLAY.palette.nearRidge);
+    structure.rect(legInset - 0.14, -4.5, 0.28, baseY + 4.7).fill(DISPLAY.palette.nearRidge);
+    // Cross-bracing struts
+    structure
+      .moveTo(-legInset, baseY * 0.35)
+      .lineTo(legInset, baseY * 0.85)
+      .moveTo(legInset, baseY * 0.35)
+      .lineTo(-legInset, baseY * 0.85)
+      .stroke({ color: DISPLAY.palette.midNavy, width: 0.08, alpha: 0.7 });
+
+    // Main stadium billboard housing
+    structure
+      .roundRect(-halfW - 0.14, baseY - 0.14, w + 0.28, h + 0.28, 0.22)
+      .fill({ color: bg, alpha: 0.94 })
+      .stroke({ color: accent, width: 0.09, alpha: 0.88 });
+
+    // Subtle top "SPONSOR" tab on the billboard frame
+    structure
+      .roundRect(-1.15, baseY + h + 0.06, 2.3, 0.42, 0.12)
+      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.96 })
+      .stroke({ color: accent, width: 0.05, alpha: 0.75 });
+
+    const sponsorBadge = new Text({
+      text: banner.tier === 'headline' ? 'HEADLINE SPONSOR' : 'OFFICIAL SPONSOR',
+      style: {
+        fill: accent,
+        fontFamily: DISPLAY.fonts.mono,
+        fontSize: 16,
+        fontWeight: '700',
+        letterSpacing: 1.8,
+      },
+    });
+    sponsorBadge.anchor.set(0.5);
+    sponsorBadge.scale.set(0.012, -0.012);
+    sponsorBadge.position.set(0, baseY + h + 0.27);
+
+    // Proximity neon top rail
+    const glowStrip = new Graphics()
+      .roundRect(-halfW + 0.1, baseY + h + 0.02, w - 0.2, 0.09, 0.04)
+      .fill(accent);
+    glowStrip.blendMode = 'add';
+    glowStrip.alpha = 0.42;
+
+    holder.addChild(structure, glowStrip, sponsorBadge);
+
+    const texture = this.assets.getBannerTexture(banner.id);
+    if (texture && texture.width > 0 && texture.height > 0) {
+      const innerW = w - 0.16;
+      const innerH = h - 0.16;
+      const photo = new Sprite(texture);
+      photo.anchor.set(0.5);
+      // worldLayer has negative Y scale; negate sprite Y scale so the photo stays upright.
+      photo.scale.set(innerW / texture.width, -(innerH / texture.height));
+      photo.position.set(0, baseY + h * 0.5);
+      photo.alpha = 0.94;
+      holder.addChild(photo);
+    } else {
+      // Vector fallback when no .jpg/.png image is configured
+      const nameText = new Text({
+        text: banner.name,
+        style: {
+          fill: DISPLAY.palette.white,
+          fontFamily: DISPLAY.fonts.display,
+          fontSize: 56,
+          fontWeight: '700',
+          fontStyle: 'italic',
+          letterSpacing: 3,
+        },
+      });
+      nameText.anchor.set(0.5);
+      nameText.scale.set(0.016, -0.016);
+      nameText.position.set(0, baseY + h * 0.6);
+
+      const tagText = new Text({
+        text: banner.tagline,
+        style: {
+          fill: accent,
+          fontFamily: DISPLAY.fonts.mono,
+          fontSize: 22,
+          fontWeight: '700',
+          letterSpacing: 2.5,
+        },
+      });
+      tagText.anchor.set(0.5);
+      tagText.scale.set(0.014, -0.014);
+      tagText.position.set(0, baseY + h * 0.28);
+
+      holder.addChild(nameText, tagText);
+    }
+
+    this.bannersContainer.addChild(holder);
     this.sponsorBoards.push({ x, glowStrip });
   }
 }

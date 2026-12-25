@@ -16,6 +16,8 @@ import rampChevron1Svg from './svg/ramp-chevron-1.svg?raw';
 import rampChevron2Svg from './svg/ramp-chevron-2.svg?raw';
 import starSparkleSvg from './svg/star-sparkle.svg?raw';
 import sponsorsData from './sponsors.json';
+import detailedSponsorsData from './sponsors-detailed.json';
+import type { TrackId } from '../sim/course';
 
 export type AssetId =
   | 'bikeBody'
@@ -62,7 +64,36 @@ export interface SponsorEntry {
   readonly accent: string;
 }
 
+export interface DetailedSponsorBanner {
+  readonly id: string;
+  readonly name: string;
+  readonly tagline: string;
+  readonly tier: 'headline' | 'partner';
+  readonly accent: string;
+  readonly background: string;
+  /** Optional relative path to a .jpg/.png banner photo in public/ (e.g. "/sponsors/my-banner.png"). */
+  readonly image: string | null;
+  readonly widthMeters: number;
+  readonly heightMeters: number;
+  readonly elevationMeters: number;
+  readonly tracks: 'all' | readonly TrackId[];
+}
+
+export interface DetailedSponsorsConfig {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly banners: readonly DetailedSponsorBanner[];
+}
+
 export const SPONSORS: readonly SponsorEntry[] = sponsorsData;
+
+export const DETAILED_SPONSORS: DetailedSponsorsConfig = detailedSponsorsData as DetailedSponsorsConfig;
+
+export function getDetailedBannersForTrack(trackId: TrackId): DetailedSponsorBanner[] {
+  return DETAILED_SPONSORS.banners.filter(
+    (banner) => banner.tracks === 'all' || banner.tracks.includes(trackId),
+  );
+}
 
 export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
   bikeBody: {

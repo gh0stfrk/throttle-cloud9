@@ -3,6 +3,7 @@ import {
   ANIMATED_ASSET_MANIFEST,
   ASSET_IDS,
   ASSET_MANIFEST,
+  DETAILED_SPONSORS,
   svgToDataUrl,
   type AnimatedAssetId,
   type AssetDefinition,
@@ -11,15 +12,25 @@ import {
 
 export class GameAssets {
   private readonly textures: Record<AssetId, Texture>;
+  private readonly bannerTextures: Map<string, Texture>;
   private readonly cacheKeys: string[];
 
-  constructor(textures: Record<AssetId, Texture>, cacheKeys: string[]) {
+  constructor(
+    textures: Record<AssetId, Texture>,
+    bannerTextures: Map<string, Texture>,
+    cacheKeys: string[],
+  ) {
     this.textures = textures;
+    this.bannerTextures = bannerTextures;
     this.cacheKeys = cacheKeys;
   }
 
   getTexture(id: AssetId): Texture {
     return this.textures[id];
+  }
+
+  getBannerTexture(bannerId: string): Texture | null {
+    return this.bannerTextures.get(bannerId) ?? null;
   }
 
   getDefinition(id: AssetId): AssetDefinition {
@@ -84,10 +95,11 @@ export class GameAssets {
 
 export async function loadGameAssets(): Promise<GameAssets> {
   const textures = {} as Record<AssetId, Texture>;
+  const bannerTextures = new Map<string, Texture>();
   const cacheKeys: string[] = [];
 
-  await Promise.all(
-    ASSET_IDS.map(async (id) => {
+  await Promise.all([
+    ...ASSET_IDS.map(async (id) => {
       const def = ASSET_MANIFEST[id];
       const src = svgToDataUrl(def.rawSvg);
       const texture = await Assets.load<Texture>({
@@ -100,7 +112,17 @@ export async function loadGameAssets(): Promise<GameAssets> {
       textures[id] = texture;
       cacheKeys.push(src);
     }),
-  );
+    ...DETAILED_SPONSORS.banners.map(async (banner) => {
+      if (!banner.image) return;
+      try {
+        const texture = await Assets.load<Texture>(banner.image);
+        bannerTextures.set(banner.id, texture);
+        cacheKeys.push(banner.image);
+      } catch {
+        // If a custom sponsor banner image is missing or unreadable, fall back cleanly to vector signage.
+      }
+    }),
+  ]);
 
-  return new GameAssets(textures, cacheKeys);
+  return new GameAssets(textures, bannerTextures, cacheKeys);
 }

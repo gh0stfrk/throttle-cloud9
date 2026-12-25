@@ -35,6 +35,7 @@ export interface TrackDefinition {
   readonly checkpoints: readonly number[];
   readonly rampChevrons: readonly number[];
   readonly sponsorPositions: readonly number[];
+  readonly bannerPositions: readonly number[];
   readonly loops?: readonly LoopRampDefinition[];
   readonly launchRamps?: readonly LaunchRampDefinition[];
 }
@@ -82,6 +83,7 @@ export const TRACKS: readonly TrackDefinition[] = [
     checkpoints: [100, 200, 300, 400],
     rampChevrons: [32, 110, 182, 276, 350],
     sponsorPositions: [18, 96, 162, 260, 330, 412],
+    bannerPositions: [26, 152, 250, 350],
   },
   {
     id: 'skyline-jump',
@@ -124,6 +126,7 @@ export const TRACKS: readonly TrackDefinition[] = [
     checkpoints: [100, 180, 285, 375, 480],
     rampChevrons: [38, 116, 194, 302, 390],
     sponsorPositions: [20, 96, 174, 278, 365, 495],
+    bannerPositions: [28, 168, 282, 405],
   },
   {
     id: 'apex-ridge',
@@ -186,6 +189,7 @@ export const TRACKS: readonly TrackDefinition[] = [
     checkpoints: [162, 285, 386, 476, 566],
     rampChevrons: [38, 46, 112, 196, 208, 308, 318, 422, 498, 508],
     sponsorPositions: [18, 102, 178, 290, 392, 574],
+    bannerPositions: [26, 174, 286, 396, 558],
     loops: [
       { centerX: 132, radius: 5.4, segments: 40 },
       { centerX: 444, radius: 6.2, segments: 44 },

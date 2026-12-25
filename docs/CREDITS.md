@@ -20,5 +20,6 @@ Copied unchanged into `.agents/skills/`. Each folder keeps its upstream `LICENSE
 |---|---|---|---|
 | Chakra Petch (600, 700, 700-italic) | `@fontsource/chakra-petch` | [Fontsource / Google Fonts](https://fontsource.org/fonts/chakra-petch) | SIL OFL-1.1 |
 | JetBrains Mono (600, 700) | `@fontsource/jetbrains-mono` | [Fontsource / JetBrains](https://fontsource.org/fonts/jetbrains-mono) | SIL OFL-1.1 |
+| Placeholder sponsor banner PNGs | `public/sponsors/*.png` | Project-authored placeholder vector art rendered for this repo | MIT |
 
 All other art is drawn in code/SVG and all sound is generated with Web Audio.

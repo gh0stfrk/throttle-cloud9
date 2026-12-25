@@ -1,0 +1,58 @@
+{
+  "title": "OFFICIAL EVENT SPONSORS",
+  "subtitle": "POWERING THE THROTTLE BOOTH",
+  "banners": [
+    {
+      "id": "apex-fuel-banner",
+      "name": "APEX FUEL",
+      "tagline": "HIGH OCTANE RACING BLEND",
+      "tier": "headline",
+      "accent": "#00AEEF",
+      "background": "#07182E",
+      "image": "/sponsors/apex-fuel-banner.png",
+      "widthMeters": 9.2,
+      "heightMeters": 3.4,
+      "elevationMeters": 2.4,
+      "tracks": "all"
+    },
+    {
+      "id": "kinetic-labs-banner",
+      "name": "KINETIC LABS",
+      "tagline": "NEXT-GEN AERO DYNAMICS",
+      "tier": "headline",
+      "accent": "#FFB547",
+      "background": "#0B1E36",
+      "image": "/sponsors/kinetic-labs-banner.png",
+      "widthMeters": 9.2,
+      "heightMeters": 3.4,
+      "elevationMeters": 2.4,
+      "tracks": "all"
+    },
+    {
+      "id": "volt-line-banner",
+      "name": "VOLT LINE",
+      "tagline": "ZERO LAG TELEMETRY",
+      "tier": "partner",
+      "accent": "#56D4FF",
+      "background": "#081C34",
+      "image": "/sponsors/volt-line-banner.png",
+      "widthMeters": 8.8,
+      "heightMeters": 3.2,
+      "elevationMeters": 2.3,
+      "tracks": "all"
+    },
+    {
+      "id": "nova-grip-banner",
+      "name": "NOVA GRIP",
+      "tagline": "PRO TRACK COMPOUND",
+      "tier": "partner",
+      "accent": "#00AEEF",
+      "background": "#091B30",
+      "image": null,
+      "widthMeters": 8.6,
+      "heightMeters": 3.1,
+      "elevationMeters": 2.2,
+      "tracks": "all"
+    }
+  ]
+}

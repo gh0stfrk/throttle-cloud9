@@ -1,5 +1,5 @@
 import brandLogoUrl from '../assets/svg/brand-logo.svg';
-import { SPONSORS } from '../assets/manifest';
+import { DETAILED_SPONSORS, SPONSORS } from '../assets/manifest';
 import { getModeLabel } from '../config';
 import { getTrack, TRACKS, type TrackId } from '../sim/course';
 import type { RideMode } from '../sim/input';
@@ -583,7 +583,14 @@ export class OverlayUI {
           <span class="rl-attract-input-sep">+</span>
           <span class="rl-attract-input-pill"><span class="rl-attract-input-dot"></span>KEYBOARD READY</span>
         </div>
-        <div class="rl-attract-sponsors">${sponsorsHtml}</div>
+        <div class="rl-attract-sponsors-panel" aria-label="Event sponsors">
+          <div class="rl-attract-sponsors-head">
+            <span class="rl-attract-sponsors-line"></span>
+            <span class="rl-attract-sponsors-kicker">${escapeHtml(DETAILED_SPONSORS.title)}</span>
+            <span class="rl-attract-sponsors-line"></span>
+          </div>
+          <div class="rl-attract-sponsors">${sponsorsHtml}</div>
+        </div>
       </div>
     `;
     this.fitAttractLayer();
