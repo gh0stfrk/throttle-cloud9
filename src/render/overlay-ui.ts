@@ -14,11 +14,30 @@ import {
   type LeaderboardStore,
 } from '../platform/leaderboard';
 import { computeModalFitScale, computeUiScale, LEADERBOARD_DISPLAY_LIMIT } from './modal-layout';
+import {
+  applyOskKey,
+  DEFAULT_OSK_CURSOR,
+  getOskKey,
+  moveOskCursor,
+  OSK_ROWS,
+  type OskCursor,
+  type OskKey,
+} from './on-screen-keyboard';
 
-export type OverlayScreen = 'none' | 'attract' | 'tracks' | 'leaderboard' | 'results';
+export type OverlayScreen = 'none' | 'attract' | 'pause' | 'tracks' | 'leaderboard' | 'results';
 
-type ResultsActionId = 'save' | 'restart' | 'next' | 'tracks';
-type DuplicatePromptActionId = 'confirm' | 'rename' | 'cancel';
+type ResultsActionId = 'tagInput' | 'save' | 'restart' | 'next' | 'tracks';
+type PauseActionId = 'resume' | 'restart' | 'mode' | 'tracks' | 'leaderboard' | 'mute';
+type DuplicatePromptActionId = 'confirm' | 'renameInput' | 'rename' | 'cancel';
+type OskTargetId = 'results-tag' | 'dup-rename' | 'clear-all';
+
+interface OskState {
+  target: OskTargetId;
+  title: string;
+  placeholder: string;
+  maxLength: number;
+  cursor: OskCursor;
+}
 
 interface DuplicateNamePromptState {
   existingEntry: LeaderboardEntry;
@@ -59,6 +78,7 @@ export class OverlayUI {
   private inputDevice: InputDevice = 'keyboard';
   private audioMuted = false;
   private focusedTrackIndex = 0;
+  private focusedPauseAction: PauseActionId = 'resume';
   private focusedResultsAction: ResultsActionId = 'restart';
   private lastResultSnapshot: SimulationSnapshot | null = null;
   private submittedEntryId: string | null = null;
@@ -67,6 +87,7 @@ export class OverlayUI {
   private submittedStatus: AddEntryStatus | null = null;
   private duplicatePrompt: DuplicateNamePromptState | null = null;
   private clearAllPrompt: ClearAllPromptState | null = null;
+  private osk: OskState | null = null;
   private lastTag = '';
   private tagError = '';
   private idleWarningSeconds: number | null = null;
@@ -90,6 +111,10 @@ export class OverlayUI {
     this.quickBar.addEventListener('click', (event) => {
       const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-action]');
       if (!target) return;
+      if (target.dataset.action === 'pause') {
+        if (this.screen === 'pause') this.close();
+        else this.openPause(this.activeTrackId, this.activeMode);
+      }
       if (target.dataset.action === 'tracks') this.openTracks(this.activeTrackId, this.activeMode);
       if (target.dataset.action === 'leaderboard') this.openLeaderboard(this.activeTrackId, this.activeMode);
       if (target.dataset.action === 'restart') {
@@ -141,12 +166,18 @@ export class OverlayUI {
     return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
   }
 
+  isOskOpen(): boolean {
+    return this.osk !== null;
+  }
+
   setInputDevice(device: InputDevice): void {
     if (this.inputDevice === device) return;
     this.inputDevice = device;
     this.renderQuickBar();
-    if (this.isTypingInInput()) return;
-    if (this.screen === 'tracks') {
+    if (this.isTypingInInput() || this.osk) return;
+    if (this.screen === 'pause') {
+      this.renderPauseModal();
+    } else if (this.screen === 'tracks') {
       this.renderTracksModal();
     } else if (this.screen === 'leaderboard') {
       this.renderLeaderboardModal();
@@ -175,6 +206,9 @@ export class OverlayUI {
     if (this.audioMuted === muted) return;
     this.audioMuted = muted;
     this.renderQuickBar();
+    if (this.screen === 'pause') {
+      this.renderPauseModal();
+    }
   }
 
   syncContext(trackId: TrackId, mode: RideMode): void {
@@ -187,6 +221,7 @@ export class OverlayUI {
     this.screen = 'none';
     this.duplicatePrompt = null;
     this.clearAllPrompt = null;
+    this.osk = null;
     if (this.fitRafId !== null) {
       cancelAnimationFrame(this.fitRafId);
       this.fitRafId = null;
@@ -271,11 +306,24 @@ export class OverlayUI {
     modal.dataset.modalScale = fit.scale.toFixed(4);
   }
 
+  openPause(currentTrackId: TrackId, currentMode: RideMode): void {
+    this.activeTrackId = currentTrackId;
+    this.activeMode = currentMode;
+    this.focusedPauseAction = 'resume';
+    this.osk = null;
+    this.screen = 'pause';
+    this.attractLayer.classList.add('hidden');
+    this.attractLayer.replaceChildren();
+    this.quickBar.classList.remove('hidden');
+    this.renderPauseModal();
+  }
+
   openTracks(currentTrackId: TrackId, currentMode: RideMode): void {
     this.activeTrackId = currentTrackId;
     this.activeMode = currentMode;
     const idx = TRACKS.findIndex((t) => t.id === currentTrackId);
     this.focusedTrackIndex = idx >= 0 ? idx : 0;
+    this.osk = null;
     this.screen = 'tracks';
     this.attractLayer.classList.add('hidden');
     this.attractLayer.replaceChildren();
@@ -287,6 +335,7 @@ export class OverlayUI {
     this.activeTrackId = trackId;
     this.activeMode = mode;
     this.clearAllPrompt = null;
+    this.osk = null;
     this.screen = 'leaderboard';
     this.attractLayer.classList.add('hidden');
     this.attractLayer.replaceChildren();
@@ -303,8 +352,16 @@ export class OverlayUI {
     this.submittedRank = -1;
     this.submittedStatus = null;
     this.duplicatePrompt = null;
+    this.osk = null;
     this.tagError = '';
-    this.focusedResultsAction = 'restart';
+    const qualifies = this.leaderboard.qualifiesForTopN(
+      snapshot.trackId,
+      snapshot.mode,
+      snapshot.scoreBreakdown.totalPoints,
+      snapshot.runStatus === 'finished',
+      LEADERBOARD_DISPLAY_LIMIT,
+    );
+    this.focusedResultsAction = qualifies && this.inputDevice === 'gamepad' ? 'tagInput' : 'restart';
     this.screen = 'results';
     this.attractLayer.classList.add('hidden');
     this.attractLayer.replaceChildren();
@@ -313,8 +370,12 @@ export class OverlayUI {
   }
 
   handleAction(action: GamepadAction): boolean {
+    if (this.osk) {
+      return this.handleOskAction(action);
+    }
     let handled = false;
-    if (this.screen === 'tracks') handled = this.handleTracksAction(action);
+    if (this.screen === 'pause') handled = this.handlePauseAction(action);
+    else if (this.screen === 'tracks') handled = this.handleTracksAction(action);
     else if (this.screen === 'leaderboard') handled = this.handleLeaderboardAction(action);
     else if (this.screen === 'results') handled = this.handleResultsAction(action);
 
@@ -332,11 +393,147 @@ export class OverlayUI {
     const boardKey = this.keyHint('L', 'VIEW');
     const soundKey = this.keyHint('U', 'R3');
     const soundLabel = this.audioMuted ? 'MUTED' : 'SFX';
+    const pauseTrigger = this.inputDevice === 'keyboard'
+      ? `<button type="button" class="rl-mini-trigger" data-action="pause"><span class="rl-keycap">ESC</span><span>PAUSE</span></button>`
+      : '';
     this.quickBar.innerHTML = `
+      ${pauseTrigger}
       <button type="button" class="rl-mini-trigger" data-action="tracks"><span class="rl-keycap">${tracksKey}</span><span>TRACKS</span></button>
       <button type="button" class="rl-mini-trigger" data-action="leaderboard"><span class="rl-keycap">${boardKey}</span><span>BOARD</span></button>
       <button type="button" class="rl-mini-trigger ${this.audioMuted ? 'is-muted' : ''}" data-action="mute"><span class="rl-keycap">${soundKey}</span><span>${soundLabel}</span></button>
     `;
+  }
+
+  private handlePauseAction(action: GamepadAction): boolean {
+    const actions: PauseActionId[] = ['resume', 'restart', 'mode', 'tracks', 'leaderboard', 'mute'];
+    if (action === 'navUp' || action === 'navLeft' || action === 'prevTab') {
+      const idx = actions.indexOf(this.focusedPauseAction);
+      this.focusedPauseAction = actions[(idx - 1 + actions.length) % actions.length];
+      this.syncPauseFocus();
+      return true;
+    }
+    if (action === 'navDown' || action === 'navRight' || action === 'nextTab') {
+      const idx = actions.indexOf(this.focusedPauseAction);
+      this.focusedPauseAction = actions[(idx + 1) % actions.length];
+      this.syncPauseFocus();
+      return true;
+    }
+    if (action === 'confirm') {
+      this.executePauseAction(this.focusedPauseAction);
+      return true;
+    }
+    if (action === 'restart') {
+      this.executePauseAction('restart');
+      return true;
+    }
+    if (action === 'mode') {
+      this.executePauseAction('mode');
+      return true;
+    }
+    if (action === 'tracks') {
+      this.executePauseAction('tracks');
+      return true;
+    }
+    if (action === 'leaderboard') {
+      this.executePauseAction('leaderboard');
+      return true;
+    }
+    if (action === 'back') {
+      this.close();
+      return true;
+    }
+    return false;
+  }
+
+  private executePauseAction(actionId: PauseActionId): void {
+    if (actionId === 'resume') {
+      this.close();
+    } else if (actionId === 'restart') {
+      this.close();
+      this.callbacks.onRestart();
+    } else if (actionId === 'mode') {
+      this.callbacks.onToggleMode();
+      this.renderPauseModal();
+    } else if (actionId === 'tracks') {
+      this.openTracks(this.activeTrackId, this.activeMode);
+    } else if (actionId === 'leaderboard') {
+      this.openLeaderboard(this.activeTrackId, this.activeMode);
+    } else if (actionId === 'mute' && this.callbacks.onToggleMute) {
+      this.setAudioMuted(this.callbacks.onToggleMute());
+    }
+  }
+
+  private syncPauseFocus(): void {
+    this.modalBackdrop.querySelectorAll<HTMLButtonElement>('[data-pause-action]').forEach((btn) => {
+      btn.classList.toggle('rl-focused', btn.dataset.pauseAction === this.focusedPauseAction);
+    });
+  }
+
+  private renderPauseModal(): void {
+    const activeTrack = getTrack(this.activeTrackId);
+    const modeLabel = getModeLabel(this.activeMode);
+    const soundState = this.audioMuted ? 'MUTED' : 'ON';
+    const items: Array<{ id: PauseActionId; label: string; hint: string; primary?: boolean }> = [
+      { id: 'resume', label: 'RESUME RACE', hint: this.keyHint('ESC', 'B'), primary: true },
+      { id: 'restart', label: 'RESTART RUN', hint: this.keyHint('R', 'X') },
+      { id: 'mode', label: `RIDE MODE · ${modeLabel}`, hint: this.keyHint('M', 'Y') },
+      { id: 'tracks', label: 'RACE TRACKS', hint: this.keyHint('T', 'START') },
+      { id: 'leaderboard', label: `TOP ${LEADERBOARD_DISPLAY_LIMIT} STANDINGS`, hint: this.keyHint('L', 'VIEW') },
+      { id: 'mute', label: `SOUND · ${soundState}`, hint: this.keyHint('U', 'R3') },
+    ];
+
+    const buttonsHtml = items.map((item) => `
+      <button
+        type="button"
+        class="rl-pause-item ${item.primary ? 'is-primary' : ''} ${this.focusedPauseAction === item.id ? 'rl-focused' : ''}"
+        data-pause-action="${item.id}"
+      >
+        <span class="rl-pause-item-label">${item.label}</span>
+        <span class="rl-btn-key">${item.hint}</span>
+      </button>
+    `).join('');
+
+    this.modalBackdrop.classList.remove('hidden');
+    this.modalBackdrop.innerHTML = `
+      <div class="rl-modal rl-modal-pause">
+        <div class="rl-brand-bar">
+          <div class="rl-brand-left">
+            <img class="rl-brand-logo" src="${brandLogoUrl}" alt="THROTTLE" />
+            <span class="rl-brand-sep"></span>
+            <div>
+              <div class="rl-kicker">${escapeHtml(activeTrack.name)} · ${modeLabel}</div>
+              <h2 class="rl-title">PAUSED</h2>
+            </div>
+          </div>
+          <div class="rl-header-actions">
+            <button type="button" class="rl-close-btn" data-close>RESUME <span class="rl-btn-key">${this.keyHint('ESC', 'B')}</span></button>
+          </div>
+        </div>
+        <div class="rl-pause-menu">${buttonsHtml}</div>
+        <div class="rl-modal-hints">
+          <span><kbd>${this.keyHint('↑ / ↓', 'D-PAD')}</kbd> MOVE</span>
+          <span><kbd>${this.keyHint('ENTER', 'A')}</kbd> SELECT</span>
+          <span><kbd>${this.keyHint('ESC', 'B')}</kbd> RESUME</span>
+        </div>
+      </div>
+    `;
+
+    this.modalBackdrop.querySelector('[data-close]')?.addEventListener('click', () => {
+      this.callbacks.onUiCue?.('uiBack');
+      this.close();
+    });
+    this.modalBackdrop.querySelectorAll<HTMLButtonElement>('[data-pause-action]').forEach((btn) => {
+      const actionId = btn.dataset.pauseAction as PauseActionId;
+      btn.addEventListener('mouseenter', () => {
+        this.focusedPauseAction = actionId;
+        this.syncPauseFocus();
+      });
+      btn.addEventListener('click', () => {
+        this.callbacks.onUiCue?.(actionId === 'resume' ? 'uiBack' : actionId === 'mode' ? 'uiMode' : 'uiConfirm');
+        this.executePauseAction(actionId);
+      });
+    });
+    this.scheduleFitActiveModal();
   }
 
   private handleTracksAction(action: GamepadAction): boolean {
@@ -381,6 +578,14 @@ export class OverlayUI {
 
   private handleLeaderboardAction(action: GamepadAction): boolean {
     if (this.clearAllPrompt) {
+      if (action === 'confirm') {
+        if (this.clearAllPrompt.input.trim() === 'DELETE') {
+          this.submitClearAll();
+        } else {
+          this.openOsk('clear-all');
+        }
+        return true;
+      }
       if (action === 'back') {
         this.clearAllPrompt = null;
         this.renderLeaderboardModal();
@@ -448,8 +653,9 @@ export class OverlayUI {
       return true;
     }
     if (action === 'navUp' || action === 'navDown') {
-      if (actions.includes('save')) {
-        this.focusedResultsAction = this.focusedResultsAction === 'save' ? 'restart' : 'save';
+      if (actions.includes('tagInput')) {
+        const inQualifyRow = this.focusedResultsAction === 'tagInput' || this.focusedResultsAction === 'save';
+        this.focusedResultsAction = inQualifyRow ? 'restart' : 'tagInput';
       } else {
         const idx = actions.indexOf(this.focusedResultsAction);
         const delta = action === 'navDown' ? 1 : -1;
@@ -459,8 +665,16 @@ export class OverlayUI {
       return true;
     }
     if (action === 'confirm') {
-      if (this.focusedResultsAction === 'save') {
-        this.submitCurrentTag();
+      if (this.focusedResultsAction === 'tagInput') {
+        this.openOsk('results-tag');
+      } else if (this.focusedResultsAction === 'save') {
+        const tagInput = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-tag-input');
+        const currentVal = normalizeTagInput(tagInput?.value ?? this.lastTag);
+        if (!currentVal && this.inputDevice === 'gamepad') {
+          this.openOsk('results-tag');
+        } else {
+          this.submitCurrentTag();
+        }
       } else if (this.focusedResultsAction === 'restart') {
         this.close();
         this.callbacks.onRestart();
@@ -509,7 +723,7 @@ export class OverlayUI {
       LEADERBOARD_DISPLAY_LIMIT,
     );
     return !this.submittedEntryId && qualifies
-      ? ['save', 'restart', 'next', 'tracks']
+      ? ['tagInput', 'save', 'restart', 'next', 'tracks']
       : ['restart', 'next', 'tracks'];
   }
 
@@ -522,6 +736,7 @@ export class OverlayUI {
 
   private syncResultsFocus(): void {
     const actionMap: Array<[ResultsActionId, string]> = [
+      ['tagInput', '[data-res-tag-wrap]'],
       ['save', '[data-res-save]'],
       ['restart', '[data-res-restart]'],
       ['next', '[data-res-next]'],
@@ -600,7 +815,7 @@ export class OverlayUI {
     const prompt = this.duplicatePrompt;
     if (!prompt) return false;
 
-    const actions: DuplicatePromptActionId[] = ['confirm', 'rename', 'cancel'];
+    const actions: DuplicatePromptActionId[] = ['confirm', 'renameInput', 'rename', 'cancel'];
     if (action === 'navLeft' || action === 'navUp' || action === 'prevTab') {
       const idx = actions.indexOf(prompt.focusedAction);
       prompt.focusedAction = actions[(idx - 1 + actions.length) % actions.length];
@@ -616,6 +831,8 @@ export class OverlayUI {
     if (action === 'confirm') {
       if (prompt.focusedAction === 'confirm') {
         this.commitTagScore(prompt.proposedTag);
+      } else if (prompt.focusedAction === 'renameInput') {
+        this.openOsk('dup-rename');
       } else if (prompt.focusedAction === 'rename') {
         this.submitDuplicateRename();
       } else {
@@ -637,6 +854,7 @@ export class OverlayUI {
     if (!prompt) return;
     const selectors: Record<DuplicatePromptActionId, string> = {
       confirm: '[data-dup-confirm]',
+      renameInput: '[data-dup-tag-wrap]',
       rename: '[data-dup-rename]',
       cancel: '[data-dup-cancel]',
     };
@@ -886,13 +1104,20 @@ export class OverlayUI {
     const clearInput = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-clear-confirm-input');
     const clearConfirmBtn = this.modalBackdrop.querySelector<HTMLButtonElement>('[data-clear-confirm]');
     if (clearInput) {
-      clearInput.focus();
+      if (this.inputDevice === 'keyboard') {
+        clearInput.focus();
+      }
       clearInput.addEventListener('input', () => {
         if (!this.clearAllPrompt) return;
         this.clearAllPrompt.input = clearInput.value;
         this.clearAllPrompt.error = '';
         const matches = clearInput.value.trim() === 'DELETE';
         if (clearConfirmBtn) clearConfirmBtn.disabled = !matches;
+      });
+      clearInput.addEventListener('click', () => {
+        if (this.inputDevice === 'gamepad') {
+          this.openOsk('clear-all');
+        }
       });
       clearInput.addEventListener('keydown', (event) => {
         if (event.code === 'Escape') {
@@ -902,6 +1127,9 @@ export class OverlayUI {
         }
       });
     }
+    this.modalBackdrop.querySelector('[data-osk-trigger="clear-all"]')?.addEventListener('click', () => {
+      this.openOsk('clear-all');
+    });
     this.modalBackdrop.querySelector<HTMLFormElement>('[data-clear-form]')?.addEventListener('submit', (event) => {
       event.preventDefault();
       this.submitClearAll();
@@ -952,7 +1180,10 @@ export class OverlayUI {
               ${prompt.error ? escapeHtml(prompt.error) : 'TYPE "DELETE" IN ALL CAPS TO UNLOCK'}
             </label>
             <div class="rl-dup-rename-controls">
-              <input id="rl-clear-confirm-input" class="rl-tag-input rl-dup-input" type="text" maxlength="12" placeholder="DELETE" value="${escapeHtml(prompt.input)}" autocomplete="off" spellcheck="false" />
+              <div class="rl-tag-input-wrap rl-dup-input-wrap" data-clear-tag-wrap>
+                <input id="rl-clear-confirm-input" class="rl-tag-input rl-dup-input" type="text" maxlength="12" placeholder="DELETE" value="${escapeHtml(prompt.input)}" autocomplete="off" spellcheck="false" />
+                ${this.renderOskTriggerButton('clear-all')}
+              </div>
               <button type="submit" class="rl-btn rl-btn-danger" data-clear-confirm ${matches ? '' : 'disabled'}>
                 <span>DELETE ALL</span>
               </button>
@@ -1008,12 +1239,15 @@ export class OverlayUI {
     const submitSection = !this.submittedEntryId && qualifies
       ? `
         <form class="rl-qualify-bar ${this.tagError ? 'has-error' : ''}" data-tag-form>
-          <div class="rl-qualify-copy">
+          <div class="rl-qualify-head">
             <span class="rl-qualify-kicker">TOP ${LEADERBOARD_DISPLAY_LIMIT} QUALIFIER</span>
-            <label class="rl-qualify-sub ${this.tagError ? 'is-error' : ''}" for="rl-tag-input">${this.tagError ? escapeHtml(this.tagError) : `PLAYER NAME (MAX ${MAX_PLAYER_NAME_LENGTH})`}</label>
+            <label class="rl-qualify-sub ${this.tagError ? 'is-error' : ''}" for="rl-tag-input">${this.tagError ? escapeHtml(this.tagError) : `PLAYER NAME · MAX ${MAX_PLAYER_NAME_LENGTH}`}</label>
           </div>
           <div class="rl-qualify-controls">
-            <input id="rl-tag-input" class="rl-tag-input" type="text" maxlength="${MAX_PLAYER_NAME_LENGTH}" placeholder="YOUR NAME" value="${escapeHtml(prefillTag)}" autocomplete="off" spellcheck="false" />
+            <div class="rl-tag-input-wrap ${this.focusedResultsAction === 'tagInput' ? 'rl-focused' : ''}" data-res-tag-wrap>
+              <input id="rl-tag-input" class="rl-tag-input" type="text" maxlength="${MAX_PLAYER_NAME_LENGTH}" placeholder="${this.inputDevice === 'gamepad' ? 'PRESS A TO TYPE' : 'YOUR NAME'}" value="${escapeHtml(prefillTag)}" autocomplete="off" spellcheck="false" />
+              ${this.renderOskTriggerButton('results-tag')}
+            </div>
             <button type="submit" class="rl-btn rl-btn-amber ${this.focusedResultsAction === 'save' ? 'rl-focused' : ''}" data-res-save><span>SAVE</span></button>
           </div>
         </form>
@@ -1138,12 +1372,19 @@ export class OverlayUI {
     const dupInput = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-dup-tag-input');
     const tagInput = this.modalBackdrop.querySelector<HTMLInputElement>('#rl-tag-input');
     if (dupInput) {
-      dupInput.focus();
-      dupInput.setSelectionRange(dupInput.value.length, dupInput.value.length);
+      if (this.inputDevice === 'keyboard') {
+        dupInput.focus();
+        dupInput.setSelectionRange(dupInput.value.length, dupInput.value.length);
+      }
       dupInput.addEventListener('input', () => {
         if (this.duplicatePrompt) {
           this.duplicatePrompt.renameInput = dupInput.value;
           this.duplicatePrompt.error = '';
+        }
+      });
+      dupInput.addEventListener('click', () => {
+        if (this.inputDevice === 'gamepad') {
+          this.openOsk('dup-rename');
         }
       });
       dupInput.addEventListener('keydown', (event) => {
@@ -1154,9 +1395,27 @@ export class OverlayUI {
         }
       });
     } else if (tagInput) {
-      tagInput.focus();
-      tagInput.select();
+      if (this.inputDevice === 'keyboard') {
+        tagInput.focus();
+        tagInput.select();
+      }
+      tagInput.addEventListener('input', () => {
+        this.lastTag = tagInput.value;
+        this.tagError = '';
+      });
+      tagInput.addEventListener('click', () => {
+        if (this.inputDevice === 'gamepad') {
+          this.openOsk('results-tag');
+        }
+      });
     }
+
+    this.modalBackdrop.querySelector('[data-osk-trigger="results-tag"]')?.addEventListener('click', () => {
+      this.openOsk('results-tag');
+    });
+    this.modalBackdrop.querySelector('[data-osk-trigger="dup-rename"]')?.addEventListener('click', () => {
+      this.openOsk('dup-rename');
+    });
 
     this.modalBackdrop.querySelector('[data-dup-confirm]')?.addEventListener('click', () => {
       if (this.duplicatePrompt) {
@@ -1257,7 +1516,10 @@ export class OverlayUI {
               ${prompt.error ? escapeHtml(prompt.error) : `CHANGE NAME OR ADD LAST NAME / INITIAL (MAX ${MAX_PLAYER_NAME_LENGTH})`}
             </label>
             <div class="rl-dup-rename-controls">
-              <input id="rl-dup-tag-input" class="rl-tag-input rl-dup-input" type="text" maxlength="${MAX_PLAYER_NAME_LENGTH}" placeholder="E.G. ALEX M" value="${escapeHtml(prompt.renameInput)}" autocomplete="off" spellcheck="false" />
+              <div class="rl-tag-input-wrap rl-dup-input-wrap ${prompt.focusedAction === 'renameInput' ? 'rl-focused' : ''}" data-dup-tag-wrap>
+                <input id="rl-dup-tag-input" class="rl-tag-input rl-dup-input" type="text" maxlength="${MAX_PLAYER_NAME_LENGTH}" placeholder="E.G. ALEX M" value="${escapeHtml(prompt.renameInput)}" autocomplete="off" spellcheck="false" />
+                ${this.renderOskTriggerButton('dup-rename')}
+              </div>
               <button type="submit" class="rl-btn rl-btn-blue ${prompt.focusedAction === 'rename' ? 'rl-focused' : ''}" data-dup-rename>
                 <span>SAVE NEW NAME</span>
               </button>
@@ -1273,6 +1535,319 @@ export class OverlayUI {
         </div>
       </div>
     `;
+  }
+
+  private renderOskTriggerButton(target: OskTargetId): string {
+    const title = 'Open on-screen keyboard';
+    const badge = this.inputDevice === 'gamepad' ? '<span class="rl-kb-btn-key">A</span>' : '';
+    return `
+      <button type="button" class="rl-kb-btn" data-osk-trigger="${target}" title="${title}" aria-label="${title}">
+        <svg class="rl-kb-icon" viewBox="0 0 20 14" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="18" height="12" rx="2.5" stroke="currentColor" stroke-width="1.5" />
+          <rect x="3.5" y="3.5" width="2" height="2" rx="0.4" fill="currentColor" />
+          <rect x="6.5" y="3.5" width="2" height="2" rx="0.4" fill="currentColor" />
+          <rect x="9.5" y="3.5" width="2" height="2" rx="0.4" fill="currentColor" />
+          <rect x="12.5" y="3.5" width="2" height="2" rx="0.4" fill="currentColor" />
+          <rect x="15.5" y="3.5" width="1.5" height="2" rx="0.4" fill="currentColor" />
+          <rect x="3.5" y="6.5" width="2" height="2" rx="0.4" fill="currentColor" />
+          <rect x="6.5" y="6.5" width="2" height="2" rx="0.4" fill="currentColor" />
+          <rect x="9.5" y="6.5" width="2" height="2" rx="0.4" fill="currentColor" />
+          <rect x="12.5" y="6.5" width="4.5" height="2" rx="0.4" fill="currentColor" />
+          <rect x="5.5" y="9.5" width="9" height="1.8" rx="0.6" fill="currentColor" />
+        </svg>
+        ${badge}
+      </button>
+    `;
+  }
+
+  private openOsk(target: OskTargetId): void {
+    const config: Record<OskTargetId, { title: string; placeholder: string; maxLength: number }> = {
+      'results-tag': {
+        title: 'PLAYER NAME',
+        placeholder: 'ENTER YOUR NAME',
+        maxLength: MAX_PLAYER_NAME_LENGTH,
+      },
+      'dup-rename': {
+        title: 'DIFFERENT PLAYER NAME',
+        placeholder: 'E.G. ALEX M',
+        maxLength: MAX_PLAYER_NAME_LENGTH,
+      },
+      'clear-all': {
+        title: 'TYPE "DELETE" TO CONFIRM',
+        placeholder: 'DELETE',
+        maxLength: 12,
+      },
+    };
+    const cfg = config[target];
+    this.osk = {
+      target,
+      title: cfg.title,
+      placeholder: cfg.placeholder,
+      maxLength: cfg.maxLength,
+      cursor: { ...DEFAULT_OSK_CURSOR },
+    };
+    // Blur native input so controller/arrow keys drive the OSK cleanly
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) {
+      active.blur();
+    }
+    this.mountOskOverlay();
+  }
+
+  private closeOsk(moveFocusToAction: boolean): void {
+    const prev = this.osk;
+    this.osk = null;
+    this.modalBackdrop.querySelector('.rl-osk-overlay')?.remove();
+    if (!prev) return;
+
+    if (moveFocusToAction) {
+      if (prev.target === 'results-tag') {
+        this.focusedResultsAction = this.getOskValue(prev.target).trim() ? 'save' : 'tagInput';
+        this.syncResultsFocus();
+      } else if (prev.target === 'dup-rename' && this.duplicatePrompt) {
+        this.duplicatePrompt.focusedAction = 'rename';
+        this.syncDuplicatePromptFocus();
+      } else if (prev.target === 'clear-all' && this.clearAllPrompt) {
+        if (this.clearAllPrompt.input.trim() === 'DELETE') {
+          this.submitClearAll();
+        }
+      }
+    }
+  }
+
+  private getOskInputElement(target: OskTargetId): HTMLInputElement | null {
+    const idMap: Record<OskTargetId, string> = {
+      'results-tag': '#rl-tag-input',
+      'dup-rename': '#rl-dup-tag-input',
+      'clear-all': '#rl-clear-confirm-input',
+    };
+    return this.modalBackdrop.querySelector<HTMLInputElement>(idMap[target]);
+  }
+
+  private getOskValue(target: OskTargetId): string {
+    const input = this.getOskInputElement(target);
+    if (input) return input.value;
+    if (target === 'results-tag') return this.lastTag;
+    if (target === 'dup-rename') return this.duplicatePrompt?.renameInput ?? '';
+    return this.clearAllPrompt?.input ?? '';
+  }
+
+  private setOskValue(target: OskTargetId, nextValue: string): void {
+    const input = this.getOskInputElement(target);
+    if (input) {
+      input.value = nextValue;
+    }
+    if (target === 'results-tag') {
+      this.lastTag = nextValue;
+      this.tagError = '';
+      const bar = this.modalBackdrop.querySelector('.rl-qualify-bar');
+      bar?.classList.remove('has-error');
+      const sub = this.modalBackdrop.querySelector('.rl-qualify-sub');
+      if (sub) {
+        sub.classList.remove('is-error');
+        sub.textContent = `PLAYER NAME · MAX ${MAX_PLAYER_NAME_LENGTH}`;
+      }
+    } else if (target === 'dup-rename' && this.duplicatePrompt) {
+      this.duplicatePrompt.renameInput = nextValue;
+      this.duplicatePrompt.error = '';
+    } else if (target === 'clear-all' && this.clearAllPrompt) {
+      this.clearAllPrompt.input = nextValue;
+      this.clearAllPrompt.error = '';
+      const btn = this.modalBackdrop.querySelector<HTMLButtonElement>('[data-clear-confirm]');
+      if (btn) btn.disabled = nextValue.trim() !== 'DELETE';
+    }
+  }
+
+  private handleOskAction(action: GamepadAction): boolean {
+    const osk = this.osk;
+    if (!osk) return false;
+
+    if (action === 'navLeft' || action === 'prevTab') {
+      osk.cursor = moveOskCursor(osk.cursor, 'left');
+      this.syncOskFocus();
+      this.callbacks.onUiCue?.('uiNav');
+      return true;
+    }
+    if (action === 'navRight' || action === 'nextTab') {
+      osk.cursor = moveOskCursor(osk.cursor, 'right');
+      this.syncOskFocus();
+      this.callbacks.onUiCue?.('uiNav');
+      return true;
+    }
+    if (action === 'navUp') {
+      osk.cursor = moveOskCursor(osk.cursor, 'up');
+      this.syncOskFocus();
+      this.callbacks.onUiCue?.('uiNav');
+      return true;
+    }
+    if (action === 'navDown') {
+      osk.cursor = moveOskCursor(osk.cursor, 'down');
+      this.syncOskFocus();
+      this.callbacks.onUiCue?.('uiNav');
+      return true;
+    }
+    if (action === 'confirm') {
+      this.pressOskKey(getOskKey(osk.cursor));
+      return true;
+    }
+    if (action === 'restart') {
+      // X button shortcut: Backspace
+      this.pressOskKey({ id: 'backspace', label: '⌫ DEL', action: 'backspace', span: 2, tone: 'action' });
+      return true;
+    }
+    if (action === 'mode') {
+      // Y button shortcut: Space
+      this.pressOskKey({ id: 'space', label: 'SPACE', action: 'space', span: 4, tone: 'action' });
+      return true;
+    }
+    if (action === 'tracks') {
+      // Start button shortcut: Done
+      this.callbacks.onUiCue?.('uiConfirm');
+      this.closeOsk(true);
+      return true;
+    }
+    if (action === 'back') {
+      this.callbacks.onUiCue?.('uiBack');
+      this.closeOsk(false);
+      return true;
+    }
+    return true;
+  }
+
+  private pressOskKey(key: OskKey): void {
+    const osk = this.osk;
+    if (!osk) return;
+    const current = this.getOskValue(osk.target);
+    const result = applyOskKey(current, key, osk.maxLength);
+    if (result.done) {
+      this.callbacks.onUiCue?.('uiConfirm');
+      this.closeOsk(true);
+      return;
+    }
+    if (result.changed) {
+      this.setOskValue(osk.target, result.value);
+      this.syncOskDom();
+      this.callbacks.onUiCue?.(key.action === 'clear' || key.action === 'backspace' ? 'uiBack' : 'uiNav');
+    } else {
+      this.callbacks.onUiCue?.('uiBack');
+    }
+  }
+
+  private mountOskOverlay(): void {
+    const osk = this.osk;
+    const modal = this.modalBackdrop.querySelector<HTMLElement>('.rl-modal');
+    if (!osk || !modal) return;
+
+    modal.querySelector('.rl-osk-overlay')?.remove();
+
+    const rowsHtml = OSK_ROWS.map((row, rowIdx) => row.map((key, colIdx) => {
+      const isFocused = osk.cursor.row === rowIdx && osk.cursor.col === colIdx;
+      const toneClass = key.tone && key.tone !== 'default' ? `is-${key.tone}` : '';
+      return `
+        <button
+          type="button"
+          class="rl-osk-key ${toneClass} ${isFocused ? 'rl-focused' : ''}"
+          style="grid-column: span ${key.span};"
+          data-osk-row="${rowIdx}"
+          data-osk-col="${colIdx}"
+        >${escapeHtml(key.label)}</button>
+      `;
+    }).join('')).join('');
+
+    const hintsHtml = this.inputDevice === 'gamepad'
+      ? `
+        <span><kbd>D-PAD</kbd> MOVE</span>
+        <span><kbd>A</kbd> TYPE</span>
+        <span><kbd>X</kbd> DEL</span>
+        <span><kbd>Y</kbd> SPACE</span>
+        <span><kbd>START</kbd> DONE</span>
+        <span><kbd>B</kbd> CLOSE</span>
+      `
+      : `
+        <span><kbd>HOVER / CLICK</kbd> KEYS</span>
+        <span><kbd>↑↓←→</kbd> MOVE</span>
+        <span><kbd>ENTER</kbd> TYPE</span>
+        <span><kbd>ESC</kbd> CLOSE</span>
+      `;
+
+    const overlayEl = document.createElement('div');
+    overlayEl.className = 'rl-osk-overlay';
+    overlayEl.setAttribute('role', 'dialog');
+    overlayEl.setAttribute('aria-modal', 'true');
+    overlayEl.setAttribute('aria-label', `On-screen keyboard for ${osk.title}`);
+    overlayEl.innerHTML = `
+      <div class="rl-osk-panel">
+        <div class="rl-osk-head">
+          <div class="rl-osk-head-left">
+            <span class="rl-osk-kicker">${escapeHtml(osk.title)}</span>
+            <span class="rl-osk-count" data-osk-count></span>
+          </div>
+          <button type="button" class="rl-osk-close" data-osk-close aria-label="Close on-screen keyboard">
+            <span>CLOSE</span><span class="rl-btn-key">${this.keyHint('ESC', 'B')}</span>
+          </button>
+        </div>
+        <div class="rl-osk-preview" data-osk-preview></div>
+        <div class="rl-osk-grid">${rowsHtml}</div>
+        <div class="rl-osk-hints">${hintsHtml}</div>
+      </div>
+    `;
+
+    overlayEl.addEventListener('click', (event) => {
+      if (event.target === overlayEl) {
+        this.callbacks.onUiCue?.('uiBack');
+        this.closeOsk(false);
+      }
+    });
+    overlayEl.querySelector('[data-osk-close]')?.addEventListener('click', () => {
+      this.callbacks.onUiCue?.('uiBack');
+      this.closeOsk(false);
+    });
+    overlayEl.querySelectorAll<HTMLButtonElement>('.rl-osk-key').forEach((btn) => {
+      const row = Number(btn.dataset.oskRow);
+      const col = Number(btn.dataset.oskCol);
+      btn.addEventListener('mouseenter', () => {
+        if (!this.osk) return;
+        this.osk.cursor = { row, col };
+        this.syncOskFocus();
+      });
+      btn.addEventListener('click', () => {
+        if (!this.osk) return;
+        this.osk.cursor = { row, col };
+        this.syncOskFocus();
+        this.pressOskKey(getOskKey(this.osk.cursor));
+      });
+    });
+
+    modal.appendChild(overlayEl);
+    this.syncOskDom();
+  }
+
+  private syncOskDom(): void {
+    const osk = this.osk;
+    if (!osk) return;
+    const value = this.getOskValue(osk.target);
+    const countEl = this.modalBackdrop.querySelector<HTMLElement>('[data-osk-count]');
+    if (countEl) {
+      countEl.textContent = `${value.length} / ${osk.maxLength}`;
+    }
+    const previewEl = this.modalBackdrop.querySelector<HTMLElement>('[data-osk-preview]');
+    if (previewEl) {
+      if (value.length > 0) {
+        previewEl.innerHTML = `<span class="rl-osk-value">${escapeHtml(value)}</span><span class="rl-osk-caret"></span>`;
+      } else {
+        previewEl.innerHTML = `<span class="rl-osk-caret"></span><span class="rl-osk-placeholder">${escapeHtml(osk.placeholder)}</span>`;
+      }
+    }
+  }
+
+  private syncOskFocus(): void {
+    const osk = this.osk;
+    if (!osk) return;
+    this.modalBackdrop.querySelectorAll<HTMLButtonElement>('.rl-osk-key').forEach((btn) => {
+      const row = Number(btn.dataset.oskRow);
+      const col = Number(btn.dataset.oskCol);
+      btn.classList.toggle('rl-focused', row === osk.cursor.row && col === osk.cursor.col);
+    });
   }
 }
 

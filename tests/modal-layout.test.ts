@@ -31,6 +31,7 @@ const MODAL_CANONICAL_SIZES = [
   { name: 'Finish Results (Top 5)', width: 960, height: 600 },
   { name: 'Leaderboard Standings (Top 5)', width: 860, height: 520 },
   { name: 'Track Select', width: 940, height: 400 },
+  { name: 'Pause Menu', width: 560, height: 500 },
 ] as const;
 
 describe('viewport- and zoom-aware modal layout', () => {

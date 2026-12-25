@@ -193,8 +193,19 @@ async function startGame(): Promise<void> {
     }
 
     attract.recordActivity();
-    if (event.code === 'Escape' && overlay.isOpen()) {
-      overlay.close();
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      unlockAudio();
+      if (overlay.isOpen()) {
+        if (!overlay.handleAction('back')) {
+          audio.trigger('uiBack');
+          overlay.close();
+        }
+      } else {
+        audio.trigger('uiBack');
+        inputController.stopHaptics();
+        overlay.openPause(simulation.track.id, simulation.mode);
+      }
       return;
     }
     if (overlay.isTypingInInput()) return;
@@ -230,6 +241,9 @@ async function startGame(): Promise<void> {
         unlockAudio();
         return;
       }
+      if (overlay.isOskOpen()) {
+        return;
+      }
     }
 
     if (event.code === 'F1') event.preventDefault();
@@ -237,7 +251,11 @@ async function startGame(): Promise<void> {
       overlay.close();
       restartRun();
     } else if (event.code === 'KeyM') {
-      if (overlay.currentScreen === 'tracks' || overlay.currentScreen === 'leaderboard') {
+      if (
+        overlay.currentScreen === 'pause'
+        || overlay.currentScreen === 'tracks'
+        || overlay.currentScreen === 'leaderboard'
+      ) {
         overlay.handleAction('mode');
       } else {
         overlay.close();
@@ -320,7 +338,9 @@ async function startGame(): Promise<void> {
 
     // Feedback (hit-stop, trauma shake, UI eases) runs on unscaled real time
     const feel = view.stepFeedback(frameDt);
-    const modalPausesRide = overlay.currentScreen === 'tracks' || overlay.currentScreen === 'leaderboard';
+    const modalPausesRide = overlay.currentScreen === 'pause'
+      || overlay.currentScreen === 'tracks'
+      || overlay.currentScreen === 'leaderboard';
     if (!modalPausesRide) {
       accumulator += frameDt * feel.timeScale;
     }
@@ -434,7 +454,7 @@ async function startGame(): Promise<void> {
         overlay.updateAttractTrack(simulation.track.id, simulation.mode);
       }
     } else {
-      if (resultsOpenTimer >= 0) {
+      if (resultsOpenTimer >= 0 && !modalPausesRide) {
         resultsOpenTimer -= frameDt;
         if (resultsOpenTimer <= 0 && !resultsShown) {
           resultsShown = true;
