@@ -105,6 +105,11 @@ export class Simulation {
   private wheelieTimeSeconds = 0;
   private nosieTimeSeconds = 0;
   private wasAirborne = false;
+  /**
+   * True from a spawn or respawn until the wheels first touch the road. The bike is
+   * placed above the course, and that drop must not score as a jump or clean landing.
+   */
+  private settlingAfterSpawn = true;
   private crashRespawnTimer = 0;
 
   // Score & run tracking
@@ -242,6 +247,7 @@ export class Simulation {
     this.wheelieTimeSeconds = 0;
     this.nosieTimeSeconds = 0;
     this.wasAirborne = false;
+    this.settlingAfterSpawn = true;
     this.crashRespawnTimer = 0;
     this.clutchEngagement = 1;
     this.maxDistanceMeters = 0;
@@ -520,7 +526,7 @@ export class Simulation {
 
     if (airborne) {
       this.airTimeSeconds += PHYSICS.stepSeconds;
-      if (this.runStatus === 'racing' && !this.crashed) {
+      if (this.runStatus === 'racing' && !this.crashed && !this.settlingAfterSpawn) {
         this.airRotationRad += angleDelta;
         while (this.airRotationRad >= SKILLS.flipRotationRad) {
           this.airRotationRad -= Math.PI * 2;
@@ -534,7 +540,11 @@ export class Simulation {
         }
       }
     }
-    if (this.wasAirborne && !airborne) {
+    if (this.wasAirborne && !airborne && this.settlingAfterSpawn) {
+      // Spawn / respawn drop: settle quietly, no landing cue and no stunt points.
+      this.airTimeSeconds = 0;
+      this.airRotationRad = 0;
+    } else if (this.wasAirborne && !airborne) {
       this.events.push('landing');
       const pitch = wrapAngle(frameAngle - courseSlopeAt(position.x, this.track.points));
       if (
@@ -551,6 +561,7 @@ export class Simulation {
       this.airRotationRad = 0;
     }
     this.wasAirborne = airborne;
+    if (!airborne) this.settlingAfterSpawn = false;
 
     if (this.contacts.headOrTorso && !this.crashed && this.runStatus === 'racing') {
       this.events.push('crash');
@@ -627,6 +638,7 @@ export class Simulation {
     this.wheelieTimeSeconds = 0;
     this.nosieTimeSeconds = 0;
     this.wasAirborne = false;
+    this.settlingAfterSpawn = true;
     this.crashRespawnTimer = 0;
     this.contacts = { rearWheel: false, frontWheel: false, headOrTorso: false };
     for (const loop of this.loops) {

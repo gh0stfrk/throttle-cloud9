@@ -172,6 +172,8 @@ describe('points & scoring system', () => {
   it('detects backflips and frontflips in Simulation and awards stunt points', () => {
     // Backflip (+angular velocity)
     const backSim = new Simulation('rookie', 'neon-sprint');
+    // Settle on the road first: the spawn drop itself never counts as a stunt.
+    for (let i = 0; i < 120; i += 1) backSim.step(NEUTRAL_INPUT);
     backSim.bike.frame.setPosition({ x: 10, y: 18 } as never);
     backSim.bike.rearWheel.setPosition({ x: 9.32, y: 17.78 } as never);
     backSim.bike.frontWheel.setPosition({ x: 10.72, y: 17.78 } as never);
@@ -188,6 +190,8 @@ describe('points & scoring system', () => {
 
     // Frontflip (-angular velocity)
     const frontSim = new Simulation('rookie', 'neon-sprint');
+    // Settle on the road first: the spawn drop itself never counts as a stunt.
+    for (let i = 0; i < 120; i += 1) frontSim.step(NEUTRAL_INPUT);
     frontSim.bike.frame.setPosition({ x: 10, y: 18 } as never);
     frontSim.bike.rearWheel.setPosition({ x: 9.32, y: 17.78 } as never);
     frontSim.bike.frontWheel.setPosition({ x: 10.72, y: 17.78 } as never);

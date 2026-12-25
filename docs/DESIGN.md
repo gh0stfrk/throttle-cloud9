@@ -12,7 +12,7 @@ A fan walks up to an event booth, picks up a controller, and races a motorcycle 
 2. **Mode:** Rookie (automatic) or Pro (manual). Each has its own leaderboard and ghost.
 3. **Start lights:** red lights, a random 1-2.5 s wait, then green. The clock starts at green.
 4. **Ride:** hills, ramps and a finish line. Side view, left to right, the same course every time.
-5. **End:** cross the finish line or reach 60 s.
+5. **End:** cross the finish line or reach 60 s. Finishing sets off confetti and fireworks before the results open.
 6. **Score:** time, rank, gap to the ghost and reaction time. Top 10 enter three initials.
 7. Back to attract. After 15 s without input, any screen except the ride returns to attract by itself.
 

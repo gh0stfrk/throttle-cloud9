@@ -71,6 +71,9 @@ export class LayeredSfxBank {
       case 'finish':
         this.playFinish(dest, now, p);
         break;
+      case 'firework':
+        this.playFirework(dest, now, p, v);
+        break;
       case 'timeout':
         this.playTimeout(dest, now, p);
         break;
@@ -373,6 +376,37 @@ export class LayeredSfxBank {
       osc.start(now + idx * 0.045);
       osc.stop(now + 1.12);
     });
+  }
+
+  /** Firework: deep launch-burst thump + airy boom, then a scatter of firecracker crackles. */
+  private playFirework(dest: AudioNode, now: number, pitch: number, variation: number): void {
+    this.toneSweep(dest, now, 0.42, {
+      wave: 'sine',
+      freqStart: (150 + variation * 12) * pitch,
+      freqEnd: 42 * pitch,
+      gain: 0.32,
+    });
+    this.noiseBurst(dest, now, 0.6, {
+      buffer: this.buffers.pinkNoise,
+      filterType: 'lowpass',
+      freqStart: 1400 * pitch,
+      freqEnd: 140,
+      q: 0.7,
+      gain: 0.3,
+    });
+    // Firecracker crackle: short bright clicks scattered after the burst.
+    const crackles = 10 + variation * 2;
+    for (let i = 0; i < crackles; i += 1) {
+      const at = now + 0.28 + Math.random() * 0.7;
+      this.noiseBurst(dest, at, 0.018 + Math.random() * 0.02, {
+        buffer: this.buffers.whiteNoise,
+        filterType: 'bandpass',
+        freqStart: (3200 + Math.random() * 3000) * pitch,
+        freqEnd: 2200 * pitch,
+        q: 1.6,
+        gain: 0.05 + Math.random() * 0.07,
+      });
+    }
   }
 
   /** Timeout horn: descending motorsport power-down + low warning pulse. */

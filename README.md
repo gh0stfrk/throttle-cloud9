@@ -46,6 +46,7 @@ A fan steps up to the booth, presses any button to wake the live Attract Mode de
 | **Score** | Distance, stunts (**wheelies, nosies/stoppies, backflips, frontflips**, and clean-landing combos), checkpoints, finish/speed/par/zero-crash/Manual bonuses, and crash penalties — graded **S / A / B / C** |
 | **Leaderboard** | **Top 5** per track and mode, saved offline in `localStorage` with up to **10-character** player names, duplicate-name score confirmation/rename popup, a `DELETE`-confirmed **Clear All** reset, and a glass **second-screen live board** that rotates through track tabs (Auto + Manual) |
 | **Booth Attract Mode** | Boots into a live autopilot demo cycling all 3 tracks with `TIME TO BEAT`, `OFFICIAL EVENT SPONSORS`, controller/keyboard readiness icons, automatic **15 s** inactivity return, and an **Exit to demo** option in the pause menu |
+| **Finish celebration** | Crossing the line fires confetti cannons from both bottom corners and a fireworks show with firecracker crackle and pop sounds; the results screen waits **2.4 s** so the party is seen (fewer pieces with reduced motion) |
 | **Start-line onboarding** | While the bike waits on the line, the track name shows huge in the background with the riding controls for the player's last-used device (keyboard keys or controller buttons; Manual adds shift + clutch) and a `PRESS W / RT TO GO` prompt; they fade out slowly once the rider moves off |
 | **Look & Camera** | Minimal architectural night-racing aesthetic, frameless **MotoGP Telemetry Arc** HUD with offline motorsport fonts, ballistic landing-aware Action Mode camera, configurable JSON/PNG stadium sponsor banners, and **viewport/zoom invariance** (25%–200% zoom, 720p–4K) |
 | **Audio & Haptics** | 100% procedural 6-bus Web Audio engine (distinct Auto sportbike & Manual single-cylinder voices, mechanical clutch sound, layered round-robin SFX, 4-layer adaptive synthwave music), a saved **master volume slider**, and priority-layered gamepad haptics |
@@ -185,7 +186,7 @@ throttle-cloud9/
 │       ├── sponsors-detailed.json  Detailed background photo banner config (.png / .jpg)
 │       └── svg/                Brand logo, Auto sportbike, Manual cafe racer, rider & flames
 │
-├── tests/                      20 Vitest suites (98 tests, headless, no browser needed)
+├── tests/                      22 Vitest suites (106 tests, headless, no browser needed)
 ├── docs/                       Design, physics spec, build log, credits, screenshots & video script
 ├── blog/                       Project story write-up (`project-story.md`) & Devpost guide (`README.md`)
 ├── prompts/                    The step-by-step prompts used to build the game
@@ -229,7 +230,7 @@ flowchart LR
 npm test
 ```
 
-All **20 suites (98 tests)** run headlessly with Vitest:
+All **22 suites (106 tests)** run headlessly with Vitest:
 
 | Suite | What it proves |
 |---|---|
@@ -253,6 +254,8 @@ All **20 suites (98 tests)** run headlessly with Vitest:
 | `controls-hint.test.ts` | Keyboard vs controller hints, Manual-only shift/clutch, start prompt, slow fade on launch |
 | `volume.test.ts` | Volume clamp/step, squared gain curve, save/load with bad or blocked storage |
 | `second-screen.test.ts` | Track tabs with Auto/Manual top 5, open-slot padding, DNF format, tab rotation |
+| `spawn-landing.test.ts` | The drop onto the course at start, restart and crash respawn never scores a landing or clean landing |
+| `celebration.test.ts` | Finish fireworks schedule (on screen, alternating sides, in order), confetti launch direction, frame-split particle stepping, results delay vs timeout |
 
 ---
 

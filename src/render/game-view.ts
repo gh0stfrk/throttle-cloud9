@@ -7,6 +7,7 @@ import type { InputDevice } from '../platform/gamepad-actions';
 import { BikeRig } from './bike-rig';
 import { ControlsHintLayer } from './controls-hint-layer';
 import { CameraController, type PredictedLanding } from './camera-controller';
+import { CelebrationLayer } from './celebration-layer';
 import { FeedbackController, type FeedbackFrameState } from './feedback';
 import { HudLayer } from './hud-layer';
 import { RoadLayer } from './road-layer';
@@ -25,6 +26,7 @@ export class GameView {
   private readonly skyLayer: SkyLayer;
   private readonly trackTitleLayer: TrackTitleLayer;
   private readonly controlsHintLayer = new ControlsHintLayer();
+  private readonly celebrationLayer = new CelebrationLayer();
   private readonly worldLayer = new Container();
   private readonly roadLayer: RoadLayer;
   private readonly effectsLayer = new Container();
@@ -60,10 +62,24 @@ export class GameView {
     );
     // Track title sits between sky and world so the road and bike pass in front of it.
     // Control hints sit above the world so the bike never hides them.
-    this.app.stage.addChild(this.skyLayer, this.trackTitleLayer, this.worldLayer, this.controlsHintLayer, this.hudLayer);
+    this.app.stage.addChild(
+      this.skyLayer,
+      this.trackTitleLayer,
+      this.worldLayer,
+      this.controlsHintLayer,
+      this.hudLayer,
+      // Finish-line confetti and fireworks fall over everything.
+      this.celebrationLayer,
+    );
+  }
+
+  /** Called when a firework bursts (pan -1..1), so the game can play the pop sound. */
+  set onFireworkBurst(handler: ((pan: number) => void) | null) {
+    this.celebrationLayer.onBurst = handler;
   }
 
   reset(): void {
+    this.celebrationLayer.clear();
     this.feedback.reset();
     this.camera.reset();
     this.roadLayer.resetCheckpoints();
@@ -138,6 +154,7 @@ export class GameView {
         } else if (event === 'checkpoint') {
           this.spawnBurst(snapshot.position.x, snapshot.position.y + 0.6, 10, DISPLAY.palette.blue);
         } else if (event === 'finish') {
+          this.celebrationLayer.start(width, height, this.feedback.isReducedMotion);
           this.spawnBurst(snapshot.position.x, snapshot.position.y + 0.8, 24, DISPLAY.palette.amber);
           this.spawnBurst(snapshot.position.x, snapshot.position.y + 0.4, 16, DISPLAY.palette.blue);
         } else if (event === 'crash') {
@@ -165,6 +182,7 @@ export class GameView {
     this.skyLayer.update(width, height, cam.x, clampedDt);
     this.trackTitleLayer.update(snapshot, width, height, clampedDt, this.app.renderer.resolution);
     this.controlsHintLayer.update(snapshot, width, height, clampedDt, this.app.renderer.resolution);
+    this.celebrationLayer.update(width, height, dtSeconds);
     this.roadLayer.update(snapshot.speed, snapshot.position.x, clampedDt);
     this.updateLandingGuide(snapshot, cam.predictedLanding, cam.airClearanceMeters);
 

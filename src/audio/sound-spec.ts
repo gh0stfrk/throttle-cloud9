@@ -10,6 +10,7 @@ export type SoundCue =
   | 'wheelie'
   | 'checkpoint'
   | 'finish'
+  | 'firework'
   | 'timeout'
   | 'boost'
   | 'decelPop'
@@ -120,6 +121,18 @@ export const CUE_SPECS: Record<SoundCue, CueSpec> = {
       { targetBus: 'music', duckDb: -8, holdSeconds: 0.45, releaseSeconds: 0.65 },
       { targetBus: 'vehicle', duckDb: -5, holdSeconds: 0.35, releaseSeconds: 0.5 },
       { targetBus: 'ambience', duckDb: -6, holdSeconds: 0.35, releaseSeconds: 0.5 },
+    ],
+  },
+  firework: {
+    cue: 'firework',
+    bus: 'sfx',
+    priority: 62,
+    durationSeconds: 1.2,
+    variationCount: 3,
+    pitchJitter: 0.09,
+    minCooldownSeconds: 0.12,
+    duckRules: [
+      { targetBus: 'music', duckDb: -3, holdSeconds: 0.12, releaseSeconds: 0.4 },
     ],
   },
   timeout: {

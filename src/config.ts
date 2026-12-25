@@ -394,3 +394,28 @@ export const SECOND_SCREEN = {
   windowName: 'throttle-second-screen',
   windowFeatures: 'popup,width=1280,height=720',
 } as const;
+
+/** Finish-line celebration: confetti cannons + fireworks with firecracker crackle. Visual only. */
+export const CELEBRATION = {
+  /** Wait this long after crossing the line before the results screen covers the show. */
+  resultsDelaySeconds: 2.4,
+  /** A timeout has no celebration, so its results open sooner. */
+  timeoutResultsDelaySeconds: 0.75,
+  confettiCount: 220,
+  reducedConfettiCount: 70,
+  /** Confetti cannon launch speed range, in 1080p reference pixels per second. */
+  confettiSpeedMin: 1500,
+  confettiSpeedMax: 2250,
+  confettiGravity: 1250,
+  /** Fireworks launched over the first part of the show. */
+  fireworkCount: 6,
+  reducedFireworkCount: 3,
+  fireworkSpanSeconds: 1.9,
+  sparksPerBurst: 46,
+  /** Burst radius driver: spark speed range in reference pixels per second. */
+  sparkSpeedMin: 230,
+  sparkSpeedMax: 430,
+  sparkLifeSeconds: 1.35,
+  /** Firecracker twinkles after each burst. */
+  cracklesPerBurst: 14,
+} as const;

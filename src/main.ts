@@ -6,7 +6,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import './style.css';
 import { Application } from 'pixi.js';
 import { loadGameAssets } from './assets/registry';
-import { BIKE, DISPLAY, GAME_NAME, PHYSICS } from './config';
+import { BIKE, CELEBRATION, DISPLAY, GAME_NAME, PHYSICS } from './config';
 import { loadVolume, saveVolume } from './audio/volume';
 import { AttractController } from './platform/attract-controller';
 import { AudioEngine } from './platform/audio';
@@ -175,6 +175,10 @@ async function startGame(): Promise<void> {
   });
   overlay.syncContext(simulation.track.id, simulation.mode);
   overlay.setVolume(audio.volume);
+  // Finish-line fireworks: pop + crackle where each one bursts (silent in the attract demo).
+  view.onFireworkBurst = (pan) => {
+    if (!attract.isAttractMode) audio.trigger('firework', { pan });
+  };
   view.setHudVisible(false);
   overlay.openAttract(simulation.track.id, simulation.mode);
 
@@ -467,7 +471,10 @@ async function startGame(): Promise<void> {
           inputController.triggerHapticEvent(event, hapticBase);
         }
         if ((event === 'finish' || event === 'timeout') && !resultsShown && resultsOpenTimer < 0) {
-          resultsOpenTimer = 0.75;
+          // Leave time for the finish-line confetti and fireworks before results cover them.
+          resultsOpenTimer = event === 'finish'
+            ? CELEBRATION.resultsDelaySeconds
+            : CELEBRATION.timeoutResultsDelaySeconds;
         }
       }
       accumulator -= PHYSICS.stepSeconds;
