@@ -10,17 +10,18 @@ A fan walks up to an event booth, picks up a controller, and races a motorcycle 
 
 1. **Attract:** the ghost rides the course while the screen shows the time to beat. Any button continues.
 2. **Mode:** Rookie (automatic) or Pro (manual). Each has its own leaderboard and ghost.
-3. **Start lights:** red lights, a random 1-2.5 s wait, then green. The clock starts at green.
+3. **Ready, then start lights:** the start line first shows the track name, ride mode and controls, and waits until the rider presses READY (Ctrl on keyboard; A on controller, held as the clutch in Pro). Then red lights, a random 1-2.5 s wait, then green. The clock starts at green.
 4. **Ride:** hills, ramps and a finish line. Side view, left to right, the same course every time.
 5. **End:** cross the finish line or reach 60 s. Finishing sets off confetti and fireworks before the results open.
-6. **Score:** time, rank, gap to the ghost and reaction time. Top 10 enter three initials.
-7. Back to attract. After 15 s without input, any screen except the ride returns to attract by itself.
+6. **Score:** score, time, rank and reaction time. Top 10 enter three initials.
+7. Back to attract. After 15 s without input, the start line, Tracks and Leaderboard screens return to attract by itself. The results / name entry screen and the pause menu never do, so nobody loses a run.
 
 ### Rules
 
 - **Reaction time:** from green to the first throttle in Rookie, or the clutch release in Pro. Going before green is a false start and adds 0.50 s.
 - **Crash:** after about 1 s, the rider restarts upright and stopped at the last checkpoint. The clock keeps running. Checkpoints are about 100 m apart, on flat ground.
-- **Boost:** fills from wheelies, clean landings and, in Pro, shifts made close to the redline. Rookie fires it automatically when full. Pro fires it with B. It adds about 30% drive for 1.5 s.
+- **Boost:** fired with B (controller) or Shift / B (keyboard) in both modes when the meter is full. The meter starts each run full, refills slowly over time and faster from wheelies, clean landings and, in Pro, shifts made close to the redline. It adds about 30% drive for 1.5 s, and the exhaust flame turns red-and-blue in both modes while it burns.
+- **Ghost:** the top-scoring finished run per track and mode (score already rewards time; time only breaks a tie), saved offline, replays as a see-through bike. Players who find it distracting can switch it off in the pause menu (GHOST RIDER); the choice is saved.
 - **Ranking:** finishers by time, then non-finishers by distance.
 - **Course length:** tuned so a clean Rookie ride takes 45-50 s.
 
@@ -33,7 +34,9 @@ A fan walks up to an event booth, picks up a controller, and races a motorcycle 
 | Lean back / forward | Left stick | A D / Left Right | Both |
 | Shift up / down | RB / LB | E / Q | Pro |
 | Clutch (hold) | A | Space | Pro |
-| Boost | B | F | Pro |
+| Boost | B | Shift / B | Both |
+| Ready (start line) | A | Ctrl | Both |
+| Ghost rider on / off (saved) | Pause menu | G / pause menu | Both |
 | Confirm in menus | A | Enter | Both |
 | Pause / resume (pause menu also has Exit to demo) | View | Esc | Both |
 | Volume | Pause menu: VOLUME row, D-pad left/right | - / = (or the volume slider in the bottom bar) | Both |
@@ -54,6 +57,7 @@ Bold, punchy and full of motion, for a young crowd. **No clouds anywhere.**
 | Mid navy | `#0B2A4A` | Depth layers |
 | Amber | `#FFB547` | Boost, new best, score |
 | Pink | `#FF318C` | New record moments only |
+| Neon red | `#FF1F45` | Manual mode only: bike accents, rider suit and helmet, headlight, exhaust flame, start-line MANUAL tag |
 
 - **Road:** a thick road face under the wheels, with glowing blue lines that stretch into streaks as speed rises.
 - **Bike:** white body, blue panels, a big race number 9, hand-drawn doodles drifting slowly across the fairing, a varsity-patch badge on the tank. All original drawings.

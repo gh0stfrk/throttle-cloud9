@@ -6,12 +6,14 @@ import '@fontsource/jetbrains-mono/700.css';
 import './style.css';
 import { Application } from 'pixi.js';
 import { loadGameAssets } from './assets/registry';
-import { BIKE, CELEBRATION, DISPLAY, GAME_NAME, PHYSICS } from './config';
+import { BIKE, CELEBRATION, DISPLAY, GAME_NAME, PHYSICS, START_LIGHTS } from './config';
 import { loadVolume, saveVolume } from './audio/volume';
-import { AttractController } from './platform/attract-controller';
+import { AttractController, idleTimerMayReturnToDemo } from './platform/attract-controller';
 import { AudioEngine } from './platform/audio';
 import { InputController } from './platform/input';
 import { LeaderboardStore } from './platform/leaderboard';
+import { GhostStore, loadGhostEnabled, saveGhostEnabled } from './platform/ghost-store';
+import { GhostRecorder, type GhostRun } from './sim/ghost';
 import { GameView } from './render/game-view';
 import { OverlayUI } from './render/overlay-ui';
 import { computeAttractPilotInput } from './sim/attract-pilot';
@@ -63,19 +65,49 @@ async function startGame(): Promise<void> {
   const attract = new AttractController(true);
   const view = new GameView(app, simulation, assets);
 
+  // Start lights: a fresh random hold before green on every run (the only randomness that
+  // touches a run, per AGENTS.md). The attract demo skips the lights and goes at once.
+  simulation.setStartHoldProvider(() => (attract.isAttractMode
+    ? 0
+    : START_LIGHTS.minHoldSeconds + Math.random() * (START_LIGHTS.maxHoldSeconds - START_LIGHTS.minHoldSeconds)));
+
+  // Ghost rider: best finished run per track and mode, saved offline; pause menu can hide it.
+  const ghostStore = new GhostStore(volumeStorage);
+  const ghostRecorder = new GhostRecorder();
+  let currentGhost: GhostRun | null = null;
+  let ghostEnabled = loadGhostEnabled(volumeStorage);
+  view.setGhostEnabled(ghostEnabled);
+  /** Loads the ghost for the current track and mode and starts a fresh recording. */
+  const prepareGhost = (): void => {
+    currentGhost = ghostStore.load(simulation.track.id, simulation.mode);
+    view.setGhost(currentGhost);
+    ghostRecorder.reset();
+  };
+  /** READY step: the rider has read the track, mode and controls; start the lights. */
+  const signalReady = (): boolean => {
+    if (attract.isAttractMode || overlay.isOpen() || !simulation.signalReady()) return false;
+    audio.trigger('uiConfirm');
+    return true;
+  };
+  const toggleGhost = (): boolean => {
+    ghostEnabled = !ghostEnabled;
+    saveGhostEnabled(volumeStorage, ghostEnabled);
+    view.setGhostEnabled(ghostEnabled);
+    return ghostEnabled;
+  };
+
   let resultsOpenTimer = -1;
   let resultsShown = false;
   let prevGear = 1;
-  let prevBoost = false;
   let cleanLandingStreak = 0;
 
   const restartRun = (): void => {
     resultsOpenTimer = -1;
     resultsShown = false;
     prevGear = 1;
-    prevBoost = false;
     cleanLandingStreak = 0;
     simulation.restart();
+    prepareGhost();
     view.reset();
     audio.resetRun();
     inputController.stopHaptics();
@@ -85,9 +117,9 @@ async function startGame(): Promise<void> {
     resultsOpenTimer = -1;
     resultsShown = false;
     prevGear = 1;
-    prevBoost = false;
     cleanLandingStreak = 0;
     simulation.setTrack(trackId);
+    prepareGhost();
     view.setTrack(simulation.track);
     audio.resetRun();
     inputController.stopHaptics();
@@ -98,9 +130,9 @@ async function startGame(): Promise<void> {
     resultsOpenTimer = -1;
     resultsShown = false;
     prevGear = 1;
-    prevBoost = false;
     cleanLandingStreak = 0;
     simulation.nextTrack();
+    prepareGhost();
     view.setTrack(simulation.track);
     audio.resetRun();
     inputController.stopHaptics();
@@ -111,9 +143,9 @@ async function startGame(): Promise<void> {
     resultsOpenTimer = -1;
     resultsShown = false;
     prevGear = 1;
-    prevBoost = false;
     cleanLandingStreak = 0;
     simulation.switchMode();
+    prepareGhost();
     view.reset();
     audio.resetRun();
     inputController.stopHaptics();
@@ -163,6 +195,11 @@ async function startGame(): Promise<void> {
     },
     onWakeFromAttract: wakeFromAttract,
     onToggleMute: () => audio.toggleMute(),
+    onToggleGhost: toggleGhost,
+    onClearAll: () => {
+      ghostStore.clearAll();
+      prepareGhost();
+    },
     onExitToDemo: () => enterAttractMode(),
     onChangeVolume: (level) => {
       const applied = audio.setVolume(level);
@@ -175,6 +212,8 @@ async function startGame(): Promise<void> {
   });
   overlay.syncContext(simulation.track.id, simulation.mode);
   overlay.setVolume(audio.volume);
+  overlay.setGhostEnabled(ghostEnabled);
+  prepareGhost();
   // Finish-line fireworks: pop + crackle where each one bursts (silent in the attract demo).
   view.onFireworkBurst = (pan) => {
     if (!attract.isAttractMode) audio.trigger('firework', { pan });
@@ -266,7 +305,14 @@ async function startGame(): Promise<void> {
     }
 
     if (event.code === 'F1') event.preventDefault();
-    if (event.code === 'KeyR') {
+    // READY step: Ctrl (either side) starts the lights once the rider has read the screen.
+    if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && !event.repeat && signalReady()) {
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'KeyG') {
+      overlay.setGhostEnabled(toggleGhost());
+    } else if (event.code === 'KeyR') {
       overlay.close();
       restartRun();
     } else if (event.code === 'KeyM') {
@@ -356,6 +402,9 @@ async function startGame(): Promise<void> {
           overlay.openPause(simulation.track.id, simulation.mode);
         } else if (overlay.isOpen()) {
           overlay.handleAction(action);
+        } else if (action === 'confirm') {
+          // Controller A: READY on the start line (in Manual it is also the clutch to hold).
+          signalReady();
         } else if (action === 'restart') {
           restartRun();
         } else if (action === 'mode') {
@@ -399,16 +448,21 @@ async function startGame(): Promise<void> {
       }
       simulation.step(lastInput);
 
-      // Edge-triggered boost ignition sound & haptic kick
-      const boostNow = lastInput.boost && !simulation.crashed && simulation.runStatus === 'racing';
-      if (!attract.isAttractMode && boostNow && !prevBoost) {
-        audio.trigger('boost', { pan: lastInput.lean * 0.2 });
-        inputController.triggerHapticEvent('boost', {
-          mode: simulation.mode,
-          reducedMotion: view.isReducedMotion,
+      // Ghost: record this run's line on the ride clock (seconds since green).
+      if (!attract.isAttractMode && simulation.runStatus === 'racing' && !simulation.isHeldOnStartLine) {
+        const frame = simulation.bike.frame.getPosition();
+        const rear = simulation.bike.rearWheel.getPosition();
+        const front = simulation.bike.frontWheel.getPosition();
+        ghostRecorder.record(simulation.rideTime, {
+          x: frame.x,
+          y: frame.y,
+          angle: simulation.bike.frame.getAngle(),
+          rearX: rear.x,
+          rearY: rear.y,
+          frontX: front.x,
+          frontY: front.y,
         });
       }
-      prevBoost = boostNow;
 
       const curGear = simulation.gearbox.gear;
       const shiftDirection: 'up' | 'down' = curGear >= prevGear ? 'up' : 'down';
@@ -459,6 +513,15 @@ async function startGame(): Promise<void> {
         } else if (event === 'wheelie' || event === 'nosie') {
           audio.trigger('wheelie', { pan: lastInput.lean * 0.12 });
           inputController.triggerHapticEvent(event, hapticBase);
+        } else if (event === 'boostCharging') {
+          audio.trigger('uiBack', { intensity: 0.6 });
+          inputController.triggerHapticEvent(event, hapticBase);
+        } else if (event === 'boost') {
+          audio.trigger('boost', { pan: lastInput.lean * 0.2 });
+          inputController.triggerHapticEvent('boost', hapticBase);
+        } else if (event === 'lightRed' || event === 'lightGreen' || event === 'falseStart' || event === 'boostReady') {
+          audio.trigger(event);
+          inputController.triggerHapticEvent(event, hapticBase);
         } else if (event === 'backflip' || event === 'frontflip') {
           audio.trigger('cleanLanding', {
             intensity: 1.15,
@@ -469,6 +532,16 @@ async function startGame(): Promise<void> {
         } else {
           audio.trigger(event);
           inputController.triggerHapticEvent(event, hapticBase);
+        }
+        if (event === 'finish') {
+          // Keep this run as the ghost if it scored higher than the stored one.
+          const run = ghostRecorder.finish(
+            simulation.track.id,
+            simulation.mode,
+            simulation.finishTimeSeconds,
+            simulation.getSnapshot().scoreBreakdown.totalPoints,
+          );
+          if (run) ghostStore.saveIfBetter(run);
         }
         if ((event === 'finish' || event === 'timeout') && !resultsShown && resultsOpenTimer < 0) {
           // Leave time for the finish-line confetti and fireworks before results cover them.
@@ -501,7 +574,11 @@ async function startGame(): Promise<void> {
       const isActiveRide = !overlay.isOpen()
         && snapshot.runStatus === 'racing'
         && (snapshot.speed >= 0.5 || lastInput.throttle > 0 || lastInput.brake > 0 || lastInput.lean !== 0);
-      const idle = attract.updateIdle(frameDt, !isActiveRide);
+      // Never time out to the demo from results (name entry) or pause: that would lose the run.
+      const idle = attract.updateIdle(
+        frameDt,
+        !isActiveRide && idleTimerMayReturnToDemo(overlay.currentScreen, snapshot.runStatus),
+      );
       overlay.setIdleWarning(idle.warningSecondsLeft);
       if (idle.shouldEnterAttract) {
         enterAttractMode();
@@ -528,7 +605,7 @@ async function startGame(): Promise<void> {
         wheelie: snapshot.wheelie,
         crashed: snapshot.crashed,
         stalled: snapshot.stalled,
-        boost: lastInput.boost,
+        boost: snapshot.boostActive,
         runStatus: snapshot.runStatus,
         modalOpen: modalPausesRide || attract.isAttractMode,
         cleanLandingStreak,
@@ -541,7 +618,7 @@ async function startGame(): Promise<void> {
       throttle: lastInput.throttle,
       brake: lastInput.brake,
       speed: snapshot.speed,
-      boost: lastInput.boost,
+      boost: snapshot.boostActive,
       rearWheelGrounded: snapshot.rearWheelGrounded,
       frontWheelGrounded: snapshot.frontWheelGrounded,
       stalled: snapshot.stalled,

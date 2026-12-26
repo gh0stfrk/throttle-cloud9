@@ -1,10 +1,11 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import type { GameAssets } from '../assets/registry';
-import { DISPLAY, SKILLS } from '../config';
+import { BIKE, DISPLAY, GHOST, SKILLS } from '../config';
 import type { TrackDefinition } from '../sim/course';
 import type { Simulation, SimulationEvent, SimulationSnapshot } from '../sim/sim';
 import type { InputDevice } from '../platform/gamepad-actions';
 import { BikeRig } from './bike-rig';
+import { sampleGhost, type GhostRun } from '../sim/ghost';
 import { ControlsHintLayer } from './controls-hint-layer';
 import { CameraController, type PredictedLanding } from './camera-controller';
 import { CelebrationLayer } from './celebration-layer';
@@ -31,6 +32,12 @@ export class GameView {
   private readonly roadLayer: RoadLayer;
   private readonly effectsLayer = new Container();
   private readonly bikeRig: BikeRig;
+  /** See-through replay of the best run on this track and mode. */
+  private readonly ghostRig: BikeRig;
+  private ghostRun: GhostRun | null = null;
+  private ghostEnabled = true;
+  private hudVisible = true;
+  private lastGhostX = 0;
   private readonly hudLayer: HudLayer;
   private readonly simulation: Simulation;
   private readonly particles: DustParticle[] = [];
@@ -49,6 +56,10 @@ export class GameView {
     this.skyLayer = new SkyLayer(assets);
     this.roadLayer = new RoadLayer(assets, simulation.track);
     this.bikeRig = new BikeRig(assets);
+    this.ghostRig = new BikeRig(assets, { ghost: true });
+    this.ghostRig.container.alpha = GHOST.alpha;
+    this.ghostRig.container.tint = GHOST.tint;
+    this.ghostRig.container.visible = false;
     this.hudLayer = new HudLayer(simulation.track, assets);
     this.trackTitleLayer = new TrackTitleLayer(simulation.track.name);
 
@@ -58,14 +69,16 @@ export class GameView {
     this.worldLayer.addChild(
       this.roadLayer,
       this.effectsLayer,
+      // Ghost rides behind the player's bike.
+      this.ghostRig.container,
       this.bikeRig.container,
     );
-    // Track title sits between sky and world so the road and bike pass in front of it.
-    // Control hints sit above the world so the bike never hides them.
+    // Track title and control hints sit above the world: the trackside START gate sign
+    // used to cut through the big track name. Both fade out soon after green.
     this.app.stage.addChild(
       this.skyLayer,
-      this.trackTitleLayer,
       this.worldLayer,
+      this.trackTitleLayer,
       this.controlsHintLayer,
       this.hudLayer,
       // Finish-line confetti and fireworks fall over everything.
@@ -99,7 +112,18 @@ export class GameView {
     this.controlsHintLayer.setInputDevice(device);
   }
 
+  /** The ghost to race on this run (null: none yet). */
+  setGhost(run: GhostRun | null): void {
+    this.ghostRun = run;
+  }
+
+  /** Pause-menu toggle: some players find the ghost distracting. */
+  setGhostEnabled(enabled: boolean): void {
+    this.ghostEnabled = enabled;
+  }
+
   setHudVisible(visible: boolean): void {
+    this.hudVisible = visible;
     this.hudLayer.visible = visible;
     this.trackTitleLayer.setEnabled(visible);
     this.controlsHintLayer.setEnabled(visible);
@@ -181,6 +205,8 @@ export class GameView {
 
     this.skyLayer.update(width, height, cam.x, clampedDt);
     this.trackTitleLayer.update(snapshot, width, height, clampedDt, this.app.renderer.resolution);
+    // The START gantry sits right where the big title is: fade it while the title shows.
+    this.roadLayer.setStartGantryAlpha(1 - this.trackTitleLayer.shownAmount);
     this.controlsHintLayer.update(snapshot, width, height, clampedDt, this.app.renderer.resolution);
     this.celebrationLayer.update(width, height, dtSeconds);
     this.roadLayer.update(snapshot.speed, snapshot.position.x, clampedDt);
@@ -204,6 +230,7 @@ export class GameView {
       feel.squashX,
       feel.squashY,
     );
+    this.updateGhost(snapshot, clampedDt);
     this.updateParticles(clampedDt);
     this.hudLayer.update(
       snapshot,
@@ -213,6 +240,34 @@ export class GameView {
       clampedDt,
       feel,
       this.feedback.isReducedMotion,
+    );
+  }
+
+  private updateGhost(snapshot: SimulationSnapshot, dtSeconds: number): void {
+    // Hidden in the attract demo (HUD hidden), when switched off, or with no ghost yet.
+    const show = this.ghostRun !== null && this.ghostEnabled && this.hudVisible;
+    this.ghostRig.container.visible = show;
+    if (!show || !this.ghostRun) return;
+    const pose = sampleGhost(this.ghostRun, snapshot.rideTimeSeconds);
+    const speed = dtSeconds > 0 ? Math.abs(pose.x - this.lastGhostX) / dtSeconds : 0;
+    this.lastGhostX = pose.x;
+    this.ghostRig.update(
+      {
+        ...snapshot,
+        position: { x: pose.x, y: pose.y },
+        angle: pose.angle,
+        speed: Math.min(60, speed),
+        rpm: 0,
+        lean: 0,
+        crashed: false,
+        stalled: true,
+        // Wheels roll with distance travelled.
+        rearWheelAngle: -pose.rearX / BIKE.wheelRadius,
+        frontWheelAngle: -pose.frontX / BIKE.wheelRadius,
+      },
+      { x: pose.rearX, y: pose.rearY },
+      { x: pose.frontX, y: pose.frontY },
+      dtSeconds,
     );
   }
 

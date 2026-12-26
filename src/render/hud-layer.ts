@@ -1,4 +1,5 @@
 import { Container, FillGradient, Graphics, Sprite, Text } from 'pixi.js';
+import { BoostMeter, boostKeyName } from './boost-meter';
 import type { GameAssets } from '../assets/registry';
 import { DISPLAY, getModeLabel } from '../config';
 import type { InputDevice } from '../platform/gamepad-actions';
@@ -71,6 +72,8 @@ export class HudLayer extends Container {
 
   // Skewed gear badge nested at the arc mouth
   private readonly gearContainer = new Container();
+  private readonly boostMeter = new BoostMeter();
+  private lastBoostChargingTime = -10;
   private readonly gearBg = new Graphics();
   private readonly gearValueText: Text;
 
@@ -290,6 +293,7 @@ export class HudLayer extends Container {
       this.timerUnderline,
       this.tachContainer,
       this.gearContainer,
+      this.boostMeter,
       this.debugPanel,
       this.debugText,
       this.popupsContainer,
@@ -343,6 +347,17 @@ export class HudLayer extends Container {
         }
       } else if (event === 'crash') {
         this.spawnCallout('CRASH', 'RESPAWN', DISPLAY.palette.pink, width * 0.5, height * 0.24);
+      } else if (event === 'falseStart') {
+        this.spawnCallout('FALSE START', '+0.50 S', DISPLAY.palette.pink, width * 0.5, height * 0.2);
+      } else if (event === 'boost') {
+        this.spawnCallout('BOOST!', '+30% DRIVE', DISPLAY.palette.amber, width * 0.5, height * 0.2);
+      } else if (event === 'boostReady') {
+        this.spawnCallout('BOOST READY', `PRESS ${boostKeyName(this.inputDevice)}`, DISPLAY.palette.amber, width * 0.5, height * 0.26);
+      } else if (event === 'boostCharging') {
+        if (this.elapsedSeconds - this.lastBoostChargingTime >= 0.7) {
+          this.lastBoostChargingTime = this.elapsedSeconds;
+          this.spawnCallout('BOOST', 'CHARGING', DISPLAY.palette.mutedText, width * 0.5, height * 0.26);
+        }
       }
     }
   }
@@ -371,6 +386,15 @@ export class HudLayer extends Container {
     if (feel && feel.flashAlpha > 0.004) {
       this.flashOverlay.rect(0, 0, width, height).fill({ color: feel.flashColor, alpha: feel.flashAlpha });
     }
+
+    this.boostMeter.update(
+      snapshot.boostMeter,
+      snapshot.boostReady,
+      snapshot.boostActive,
+      snapshot.mode,
+      this.inputDevice,
+      dtSeconds,
+    );
 
     // Screen-edge high-speed streaks
     this.updateSpeedLines(snapshot.speed, width, height, dtSeconds, reduceCameraMotion);
@@ -623,6 +647,8 @@ export class HudLayer extends Container {
 
     // Skewed gear badge in the lower-right open mouth of the arc
     this.gearContainer.position.set(m.gearCenterX, m.gearCenterY);
+    // Boost bar sits just left of the rev gauge, on the bottom safe line.
+    this.boostMeter.layout(m.tachCenterX - m.tachOuterRadius - 18 * s, m.safeBottom - 6 * s, s);
     this.gearValueText.style.fontSize = Math.max(10, Math.round(34 * s));
     this.drawGearBadge(this.lastGearRedline, this.lastStalledState);
 

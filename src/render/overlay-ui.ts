@@ -1,4 +1,5 @@
 import brandLogoUrl from '../assets/svg/brand-logo.svg';
+import { reactionChip, type SummaryChip } from './run-summary';
 import { DETAILED_SPONSORS, SPONSORS } from '../assets/manifest';
 import { getModeLabel, SECOND_SCREEN, VOLUME } from '../config';
 import { clampVolume, formatVolume, stepVolume } from '../audio/volume';
@@ -68,7 +69,8 @@ const ATTRACT_KEYBOARD_ICON = `
 `;
 
 type ResultsActionId = 'tagInput' | 'save' | 'restart' | 'next' | 'tracks';
-type PauseActionId = 'resume' | 'restart' | 'mode' | 'tracks' | 'leaderboard' | 'mute' | 'volume' | 'demo';
+type PauseActionId = 'resume' | 'restart' | 'mode' | 'tracks' | 'leaderboard' | 'mute' | 'ghost' | 'volume' | 'demo';
+
 type DuplicatePromptActionId = 'confirm' | 'renameInput' | 'rename' | 'cancel';
 type OskTargetId = 'results-tag' | 'dup-rename' | 'clear-all';
 
@@ -101,6 +103,10 @@ export interface OverlayCallbacks {
   onClose: () => void;
   onWakeFromAttract?: () => void;
   onToggleMute?: () => boolean;
+  /** Pause-menu GHOST RIDER toggle; returns whether the ghost is now on. */
+  onToggleGhost?: () => boolean;
+  /** After the leaderboard's Clear All (main clears the saved ghosts too). */
+  onClearAll?: () => void;
   /** Leave the run and return to the booth attract (demo) screen. */
   onExitToDemo?: () => void;
   /** Sets the master volume (0..1); returns the applied level and whether sound is muted afterwards. */
@@ -128,6 +134,7 @@ export class OverlayUI {
   private volumeLevel: number = VOLUME.defaultLevel;
   private focusedTrackIndex = 0;
   private focusedPauseAction: PauseActionId = 'resume';
+  private ghostEnabled = true;
   private focusedResultsAction: ResultsActionId = 'restart';
   private lastResultSnapshot: SimulationSnapshot | null = null;
   private submittedEntryId: string | null = null;
@@ -262,6 +269,15 @@ export class OverlayUI {
     } else {
       this.idleBadge.classList.remove('hidden');
       this.idleBadge.textContent = `DEMO IN ${secondsLeft}S`;
+    }
+  }
+
+  /** Syncs the pause menu's GHOST RIDER row (startup, toggles). */
+  setGhostEnabled(enabled: boolean): void {
+    this.ghostEnabled = enabled;
+    if (this.screen === 'pause') {
+      const label = this.modalBackdrop.querySelector('[data-pause-action="ghost"] .rl-pause-item-label');
+      if (label) label.textContent = `GHOST RIDER · ${enabled ? 'ON' : 'OFF'}`;
     }
   }
 
@@ -545,7 +561,7 @@ export class OverlayUI {
   }
 
   private handlePauseAction(action: GamepadAction): boolean {
-    const actions: PauseActionId[] = ['resume', 'restart', 'mode', 'tracks', 'leaderboard', 'mute', 'volume', 'demo'];
+    const actions: PauseActionId[] = ['resume', 'restart', 'mode', 'tracks', 'leaderboard', 'mute', 'ghost', 'volume', 'demo'];
     if (this.focusedPauseAction === 'volume' && (action === 'navLeft' || action === 'navRight')) {
       this.changeVolume(stepVolume(this.volumeLevel, action === 'navRight' ? 1 : -1));
       return true;
@@ -604,6 +620,8 @@ export class OverlayUI {
       this.openLeaderboard(this.activeTrackId, this.activeMode);
     } else if (actionId === 'mute' && this.callbacks.onToggleMute) {
       this.setAudioMuted(this.callbacks.onToggleMute());
+    } else if (actionId === 'ghost' && this.callbacks.onToggleGhost) {
+      this.setGhostEnabled(this.callbacks.onToggleGhost());
     } else if (actionId === 'demo') {
       this.close();
       this.callbacks.onExitToDemo?.();
@@ -627,6 +645,8 @@ export class OverlayUI {
       { id: 'tracks', label: 'RACE TRACKS', hint: this.keyHint('T', 'START') },
       { id: 'leaderboard', label: `TOP ${LEADERBOARD_DISPLAY_LIMIT} STANDINGS`, hint: this.keyHint('L', '') },
       { id: 'mute', label: `SOUND · ${soundState}`, hint: this.keyHint('U', 'R3') },
+      // Some players find the see-through ghost bike distracting: let them switch it off.
+      { id: 'ghost', label: `GHOST RIDER · ${this.ghostEnabled ? 'ON' : 'OFF'}`, hint: this.keyHint('G', '') },
     ];
 
     const volumeHtml = `
@@ -1327,6 +1347,7 @@ export class OverlayUI {
       return;
     }
     this.leaderboard.clearAll();
+    this.callbacks.onClearAll?.();
     this.clearAllPrompt = null;
     this.renderLeaderboardModal();
   }
@@ -1508,6 +1529,7 @@ export class OverlayUI {
                 <span class="rl-chip-val">${snap.crashCount}</span>
                 <span class="rl-chip-label">CRASHES</span>
               </div>
+              ${renderChip(reactionChip(snap.reactionTimeSeconds, snap.falseStart))}
             </div>
             <div class="rl-ledger">${breakdownHtml}</div>
             ${submitSection}
@@ -2107,4 +2129,9 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function renderChip(chip: SummaryChip): string {
+  const tone = chip.tone === 'good' ? 'is-good' : chip.tone === 'warn' ? 'is-warn' : '';
+  return `<div class="rl-chip ${tone}"><span class="rl-chip-val">${escapeHtml(chip.value)}</span><span class="rl-chip-label">${escapeHtml(chip.label)}</span></div>`;
 }

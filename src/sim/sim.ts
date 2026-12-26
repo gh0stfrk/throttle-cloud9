@@ -1,5 +1,5 @@
 import * as planck from 'planck';
-import { BIKE, BRAKES, PHYSICS, RIDER, RUN_RULES, SCORING, SKILLS } from '../config';
+import { BIKE, BOOST, BRAKES, ENGINE, PHYSICS, RIDER, RUN_RULES, SCORING, SKILLS, START_LIGHTS } from '../config';
 import { calculateDrivetrain } from './drivetrain';
 import { createEngineState, stepEngine, type EngineState } from './engine';
 import { createGearboxState, stepGearbox, type GearboxState } from './gearbox';
@@ -29,7 +29,29 @@ export type SimulationEvent =
   | 'frontflip'
   | 'checkpoint'
   | 'finish'
-  | 'timeout';
+  | 'timeout'
+  /** Pressed the boost button while the meter is still charging. */
+  | 'boostCharging'
+  /** One more red start light came on. */
+  | 'lightRed'
+  /** Start lights went green: the clock starts. */
+  | 'lightGreen'
+  /** The rider went before green (+0.50 s). */
+  | 'falseStart'
+  /** Boost meter just filled (Manual: press B / F to fire). */
+  | 'boostReady'
+  /** Boost fired. */
+  | 'boost';
+
+export type StartLightsPhase = 'off' | 'ready' | 'red' | 'green';
+
+export interface StartLightsState {
+  /** off: no lights (attract demo, tests); ready: waiting for the player's READY press; red: lights counting; green: go. */
+  readonly phase: StartLightsPhase;
+  readonly lit: number;
+  readonly total: number;
+  readonly falseStart: boolean;
+}
 
 export type RunStatus = 'racing' | 'finished' | 'timeout';
 
@@ -78,6 +100,16 @@ export interface SimulationSnapshot {
   crashed: boolean;
   wheelie: boolean;
   nosie: boolean;
+  /** Seconds since green, without any false-start penalty (the ghost replays on this). */
+  rideTimeSeconds: number;
+  startLights: StartLightsState;
+  /** Green to first go (throttle; clutch out in Manual). Null until the rider goes. */
+  reactionTimeSeconds: number | null;
+  falseStart: boolean;
+  /** 0..1 */
+  boostMeter: number;
+  boostActive: boolean;
+  boostReady: boolean;
 }
 
 export class Simulation {
@@ -112,6 +144,22 @@ export class Simulation {
   private settlingAfterSpawn = true;
   private crashRespawnTimer = 0;
 
+  // Start lights: the random hold comes from outside (main.ts) so the sim stays deterministic.
+  private startHoldProvider: () => number = () => 0;
+  private lightsTotalSeconds = 0;
+  private lightsElapsedSeconds = 0;
+  private lightsLit = 0;
+  /** READY step: the lights wait until the player has read the screen and pressed ready. */
+  private awaitingReady = false;
+  private falseStart = false;
+  private reactionTimeSeconds: number | null = null;
+  private rideTimeSeconds = 0;
+
+  // Boost
+  private boostMeter: number = BOOST.startingCharge;
+  private boostTimer = 0;
+  private prevBoostInput = false;
+
   // Score & run tracking
   private maxDistanceMeters = 0;
   private wheelieCount = 0;
@@ -137,6 +185,39 @@ export class Simulation {
     this.bike = createBike(this.world);
     this.engine = createEngineState();
     this.gearbox = createGearboxState();
+    this.armStartLights();
+  }
+
+  /** Waiting for green on the start lights (bike held). */
+  get isWaitingForReady(): boolean {
+    return this.awaitingReady && this.runStatus === 'racing' && !this.runStarted;
+  }
+
+  get isHeldOnStartLine(): boolean {
+    return this.runStatus === 'racing' && !this.runStarted;
+  }
+
+  /**
+   * The player pressed READY (A / Enter; Manual: holding the clutch). Starts the red
+   * lights. Does nothing outside the READY step. Returns true when it started them.
+   */
+  signalReady(): boolean {
+    if (!this.awaitingReady || this.runStatus !== 'racing' || this.runStarted) return false;
+    this.awaitingReady = false;
+    return true;
+  }
+
+  /** Seconds since green, without any false-start penalty. */
+  get rideTime(): number {
+    return this.rideTimeSeconds;
+  }
+
+  /**
+   * Where the random start-light hold comes from (seconds, after the red build-up). Applies
+   * from the next restart. 0 means no lights: green on the first step (attract demo, tests).
+   */
+  setStartHoldProvider(provider: () => number): void {
+    this.startHoldProvider = provider;
   }
 
   step(rawInput: InputState = NEUTRAL_INPUT): void {
@@ -152,15 +233,19 @@ export class Simulation {
     const dt = PHYSICS.stepSeconds;
     this.contacts = readGroundContacts(this.world);
 
-    if (
-      this.runStatus === 'racing'
-      && !this.runStarted
-      && (input.throttle > 0.02 || this.bike.frame.getPosition().x >= this.track.startX)
-    ) {
-      this.runStarted = true;
+    // Start lights: the bike is held until green; going early is a false start.
+    if (this.runStatus === 'racing' && !this.runStarted) this.updateStartLights(input);
+    const holding = this.runStatus === 'racing' && !this.runStarted;
+    if (this.runStarted && this.reactionTimeSeconds === null && this.isGoing(input)) {
+      this.reactionTimeSeconds = this.rideTimeSeconds;
     }
 
-    const gearChange = stepGearbox(this.gearbox, {
+    const rpmBeforeShift = this.engine.rpm;
+    const gearBefore = this.gearbox.gear;
+    // While held, Auto's gearbox stays in 1st (free revs would shift it up); Manual may pre-select.
+    const gearChange = holding && this.mode === 'rookie'
+      ? { state: this.gearbox, shifted: false, blockedByClutch: false }
+      : stepGearbox(this.gearbox, {
       mode: this.mode,
       rpm: this.engine.rpm,
       clutch: input.clutch,
@@ -171,6 +256,10 @@ export class Simulation {
     this.gearbox = gearChange.state;
     if (gearChange.shifted) this.events.push('shift');
     else if (gearChange.blockedByClutch) this.events.push('shiftBlocked');
+    const redlineUpshift = gearChange.shifted
+      && this.mode === 'pro'
+      && this.gearbox.gear > gearBefore
+      && rpmBeforeShift >= ENGINE.redlineRpm * BOOST.redlineShiftFraction;
 
     const position = this.bike.frame.getPosition();
     const velocity = this.bike.frame.getLinearVelocity();
@@ -182,6 +271,8 @@ export class Simulation {
       && !this.contacts.frontWheel
       && Math.abs(relativePitch) > RIDER.rookieAirLeanThresholdRad;
     const throttle = limitRookieThrottle ? Math.min(input.throttle, RIDER.rookieAirLeanThrottle) : input.throttle;
+    // Boost: about 30% more engine drive while it burns (docs/DESIGN.md).
+    const boostMultiplier = this.boostTimer > 0 && !holding ? BOOST.driveMultiplier : 1;
     const output = calculateDrivetrain({
       rpm: this.engine.rpm,
       gear: this.gearbox.gear,
@@ -192,23 +283,28 @@ export class Simulation {
       mode: this.mode,
       limiterActive: this.engine.limiterActive || this.engine.stalled,
       shiftCutActive: this.gearbox.shiftCutRemainingSeconds > 0,
+      torqueMultiplier: boostMultiplier,
     });
 
-    this.bike.rearJoint.enableMotor(output.maxMotorTorque > 0);
+    // Held on the start line: no drive, so the engine revs freely and the bike can't creep.
+    this.bike.rearJoint.enableMotor(!holding && output.maxMotorTorque > 0);
     this.bike.rearJoint.setMotorSpeed(output.motorSpeed);
-    this.bike.rearJoint.setMaxMotorTorque(output.maxMotorTorque);
-    this.clutchEngagement = output.clutchEngagement;
+    this.bike.rearJoint.setMaxMotorTorque(holding ? 0 : output.maxMotorTorque);
+
+    this.clutchEngagement = holding ? 0 : output.clutchEngagement;
     this.bike.frame.applyTorque(
       input.lean * (this.contacts.rearWheel || this.contacts.frontWheel ? RIDER.leanGroundTorqueNm : RIDER.leanAirTorqueNm),
       true,
     );
-    applyBrakeTorque(this.bike.frontWheel, this.bike.frame, input.brake, BRAKES.frontTorqueNm, dt);
-    applyBrakeTorque(this.bike.rearWheel, this.bike.frame, input.brake, BRAKES.rearTorqueNm, dt);
+    const brake = holding ? 1 : input.brake;
+    applyBrakeTorque(this.bike.frontWheel, this.bike.frame, brake, BRAKES.frontTorqueNm, dt);
+    applyBrakeTorque(this.bike.rearWheel, this.bike.frame, brake, BRAKES.rearTorqueNm, dt);
 
     this.engine = stepEngine(this.engine, {
       throttle,
-      clutchEngagement: output.clutchEngagement,
-      clutchLoadTorque: output.clutchLoadTorque,
+      clutchEngagement: holding ? 0 : output.clutchEngagement,
+      clutchLoadTorque: holding ? 0 : output.clutchLoadTorque,
+      torqueMultiplier: boostMultiplier,
       mode: this.mode,
       deltaSeconds: dt,
     });
@@ -217,10 +313,84 @@ export class Simulation {
     this.simTimeSeconds += dt;
     if (this.runStatus === 'racing' && this.runStarted) {
       this.runTimeSeconds += dt;
+      this.rideTimeSeconds += dt;
     }
 
     this.updateContactsAndSkills();
+    this.updateBoost(input, redlineUpshift);
     this.updateRunProgress();
+  }
+
+  /** Throttle on, with the clutch out in Manual: the rider is trying to go. */
+  private isGoing(input: InputState): boolean {
+    return input.throttle > START_LIGHTS.goThrottle
+      && (this.mode === 'rookie' || input.clutch < START_LIGHTS.goClutchMax);
+  }
+
+  private armStartLights(): void {
+    const hold = Math.max(0, Math.min(START_LIGHTS.maxHoldSeconds, this.startHoldProvider() || 0));
+    this.lightsTotalSeconds = hold > 0 ? START_LIGHTS.buildSeconds + hold : 0;
+    this.lightsElapsedSeconds = 0;
+    this.lightsLit = 0;
+    this.awaitingReady = this.lightsTotalSeconds > 0;
+    this.falseStart = false;
+    this.reactionTimeSeconds = null;
+    this.rideTimeSeconds = 0;
+  }
+
+  private updateStartLights(input: InputState): void {
+    // READY step: nothing counts (not even throttle) until the player says they're ready.
+    if (this.awaitingReady) return;
+    if (this.lightsTotalSeconds > 0) {
+      const lightGap = START_LIGHTS.buildSeconds / START_LIGHTS.lightCount;
+      const lit = Math.min(START_LIGHTS.lightCount, Math.floor(this.lightsElapsedSeconds / lightGap + 1e-9) + 1);
+      if (lit > this.lightsLit) {
+        this.lightsLit = lit;
+        this.events.push('lightRed');
+      }
+    }
+    if (this.lightsElapsedSeconds >= this.lightsTotalSeconds - 1e-9) {
+      this.runStarted = true;
+      // The clock starts at green, already carrying any false-start penalty.
+      this.runTimeSeconds = this.falseStart ? START_LIGHTS.falseStartPenaltySeconds : 0;
+      if (this.lightsTotalSeconds > 0) this.events.push('lightGreen');
+      return;
+    }
+    if (!this.falseStart && this.isGoing(input)) {
+      this.falseStart = true;
+      this.events.push('falseStart');
+    }
+    this.lightsElapsedSeconds += PHYSICS.stepSeconds;
+  }
+
+  private updateBoost(input: InputState, redlineUpshift: boolean): void {
+    const pressed = input.boost && !this.prevBoostInput;
+    this.prevBoostInput = input.boost;
+    if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - PHYSICS.stepSeconds);
+    if (this.runStatus !== 'racing' || !this.runStarted || this.crashed) {
+      this.boostTimer = 0;
+      return;
+    }
+
+    const wasFull = this.boostMeter >= BOOST.capacity;
+    let gain = BOOST.passivePerSecond * PHYSICS.stepSeconds;
+    if (this.wheelie) gain += BOOST.wheeliePerSecond * PHYSICS.stepSeconds;
+    if (this.events.includes('cleanLanding')) gain += BOOST.cleanLanding;
+    if (redlineUpshift) gain += BOOST.redlineShift;
+    this.boostMeter = Math.min(BOOST.capacity, this.boostMeter + gain);
+    const full = this.boostMeter >= BOOST.capacity;
+    if (full && !wasFull) this.events.push('boostReady');
+
+    // Both modes fire on the boost button when full; an early press says it's charging.
+    if (pressed && this.boostTimer <= 0) {
+      if (full) {
+        this.boostMeter = 0;
+        this.boostTimer = BOOST.durationSeconds;
+        this.events.push('boost');
+      } else {
+        this.events.push('boostCharging');
+      }
+    }
   }
 
   restart(): void {
@@ -263,8 +433,12 @@ export class Simulation {
     this.checkpointsPassed = 0;
     this.lastCheckpointX = BIKE.spawnPosition.x;
     this.crashCount = 0;
+    this.boostMeter = BOOST.startingCharge;
+    this.boostTimer = 0;
+    this.prevBoostInput = false;
     this.mode = mode;
     this.track = track;
+    this.armStartLights();
   }
 
   setTrack(trackId: TrackId): void {
@@ -338,6 +512,18 @@ export class Simulation {
       frontWheelAngle: this.bike.frontWheel.getAngle(),
       rearWheelGrounded: this.contacts.rearWheel,
       frontWheelGrounded: this.contacts.frontWheel,
+      rideTimeSeconds: this.rideTimeSeconds,
+      startLights: {
+        phase: this.lightsTotalSeconds <= 0 ? 'off' : this.runStarted ? 'green' : this.awaitingReady ? 'ready' : 'red',
+        lit: this.lightsLit,
+        total: START_LIGHTS.lightCount,
+        falseStart: this.falseStart,
+      },
+      reactionTimeSeconds: this.reactionTimeSeconds,
+      falseStart: this.falseStart,
+      boostMeter: this.boostMeter / BOOST.capacity,
+      boostActive: this.boostTimer > 0,
+      boostReady: this.boostMeter >= BOOST.capacity,
       stalled: this.engine.stalled,
       crashed: this.crashed,
       wheelie: this.wheelie,
@@ -640,6 +826,7 @@ export class Simulation {
     this.wasAirborne = false;
     this.settlingAfterSpawn = true;
     this.crashRespawnTimer = 0;
+    this.boostTimer = 0;
     this.contacts = { rearWheel: false, frontWheel: false, headOrTorso: false };
     for (const loop of this.loops) {
       loop.phase = 'entry';

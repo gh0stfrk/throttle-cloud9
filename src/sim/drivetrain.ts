@@ -12,6 +12,8 @@ export interface DrivetrainInput {
   mode: RideMode;
   limiterActive: boolean;
   shiftCutActive: boolean;
+  /** Boost: multiplies engine drive torque (1 = normal). */
+  torqueMultiplier?: number;
 }
 
 export interface DrivetrainOutput {
@@ -44,7 +46,7 @@ export function calculateDrivetrain(input: DrivetrainInput): DrivetrainOutput {
   const clutchCapacity = input.mode === 'rookie' ? ENGINE.rookieClutchCapacityNm : ENGINE.proClutchCapacityNm;
   const engineTorque = input.limiterActive || input.shiftCutActive
     ? 0
-    : fullThrottleTorque(input.rpm) * throttle
+    : fullThrottleTorque(input.rpm) * throttle * (input.torqueMultiplier ?? 1)
       - (ENGINE.engineBrakeBaseNm + input.rpm * ENGINE.engineBrakePerRpmNm) * (1 - throttle);
   let clutchLoadTorque = clamp(
     speedDifference * ENGINE.clutchSlipGain,

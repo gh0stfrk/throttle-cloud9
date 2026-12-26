@@ -41,13 +41,16 @@ A fan steps up to the booth, presses any button to wake the live Attract Mode de
 |---|---|
 | **Genre** | Physics-based motorcycle time trial (side view) |
 | **Tracks** | `NEON SPRINT` (standard, par 32 s) · `SKYLINE JUMP` (stunt, par 38 s) · `APEX RIDGE` (pro, par 42 s — 4 curved big-air launch ramps & 2 vertical 360° loops) |
-| **Modes & Bikes** | **Auto**: sportbike, automatic gears, hill-start assist, can't stall · **Manual**: cafe racer with `"9"` tank emblem, single-cylinder thumper audio, clutch-gated 6-speed gearbox, can stall, `+25%` score bonus |
+| **Modes & Bikes** | **Auto** (blue): sportbike, automatic gears, hill-start assist, can't stall · **Manual** (neon red: bike accents, rider suit, helmet, headlight and exhaust flame): cafe racer with `"9"` tank emblem, single-cylinder thumper audio, clutch-gated 6-speed gearbox, can stall, `+25%` score bonus |
 | **Crashes** | The rider's head or torso touches the ground. The bike respawns at the last checkpoint and the clock keeps running |
 | **Score** | Distance, stunts (**wheelies, nosies/stoppies, backflips, frontflips**, and clean-landing combos), checkpoints, finish/speed/par/zero-crash/Manual bonuses, and crash penalties — graded **S / A / B / C** |
 | **Leaderboard** | **Top 5** per track and mode, saved offline in `localStorage` with up to **10-character** player names, duplicate-name score confirmation/rename popup, a `DELETE`-confirmed **Clear All** reset, and a glass **second-screen live board** that rotates through track tabs (Auto + Manual) |
-| **Booth Attract Mode** | Boots into a live autopilot demo cycling all 3 tracks with `TIME TO BEAT`, `OFFICIAL EVENT SPONSORS`, controller/keyboard readiness icons, automatic **15 s** inactivity return, and an **Exit to demo** option in the pause menu |
+| **Booth Attract Mode** | Boots into a live autopilot demo cycling all 3 tracks with `TIME TO BEAT`, `OFFICIAL EVENT SPONSORS`, controller/keyboard readiness icons, automatic **15 s** inactivity return (never from the results / name entry screen or the pause menu, so nobody loses a run), and an **Exit to demo** option in the pause menu |
 | **Finish celebration** | Crossing the line fires confetti cannons from both bottom corners and a fireworks show with firecracker crackle and pop sounds; the results screen waits **2.4 s** so the party is seen (fewer pieces with reduced motion) |
-| **Start-line onboarding** | While the bike waits on the line, the track name shows huge in the background with the riding controls for the player's last-used device (keyboard keys or controller buttons; Manual adds shift + clutch) and a `PRESS W / RT TO GO` prompt; they fade out slowly once the rider moves off |
+| **Start-line onboarding** | Two steps. **READY:** the track name shows huge, with one column under it: the **AUTO / MANUAL tag** in the bike's colour, one row of controls for the player's last-used device (keyboard or controller; Manual adds shift + clutch), and *PRESS [CTRL] / [A] WHEN READY* (Manual on a controller: *HOLD [A]*, the clutch). Nothing starts until then. **Lights:** the tag and controls clear away and the start lights take their place until GO!, then everything fades. The START gantry sign is dimmed while the title is up so the two don't overlap |
+| **Start lights** | After READY, 3 red lights come on, a random 1–2.5 s hold, then green; the clock starts at green. Going early (Auto: throttle; Manual: clutch out with throttle) is a **false start: +0.50 s**. Reaction time (green to go) shows on the results |
+| **Boost** | Press **`Shift` / `B`** (keyboard) or **B** (controller) in either mode to fire **+30% engine drive for 1.5 s**; the exhaust flame turns red-and-blue (in both modes) and grows while it burns. The amber meter beside the rev gauge starts each run full, refills over about 20 s and faster from wheelies, clean landings and Manual upshifts near the redline. Pressing early shows *BOOST CHARGING* |
+| **Ghost rider** | Your **top-scoring** finished run on each track and mode (the same ranking as the leaderboard; time only breaks a tie) is saved offline and replays as a see-through bike to race. Switch it off in the pause menu (`GHOST RIDER`) or with `G` if it distracts you |
 | **Look & Camera** | Minimal architectural night-racing aesthetic, frameless **MotoGP Telemetry Arc** HUD with offline motorsport fonts, ballistic landing-aware Action Mode camera, configurable JSON/PNG stadium sponsor banners, and **viewport/zoom invariance** (25%–200% zoom, 720p–4K) |
 | **Audio & Haptics** | 100% procedural 6-bus Web Audio engine (distinct Auto sportbike & Manual single-cylinder voices, mechanical clutch sound, layered round-robin SFX, 4-layer adaptive synthwave music), a saved **master volume slider**, and priority-layered gamepad haptics |
 
@@ -79,7 +82,10 @@ Every riding and menu action works on both a standard gamepad (Xbox / PlayStatio
 | Lean back / forward | Left stick | `A` `D` / `←` `→` |
 | Clutch *(Manual — required to shift; hold 0.5 s to restart after stall)* | `A` | `Space` |
 | Shift down / up *(Manual — hold Clutch)* | `LB` / `RB` | `Q` / `E` |
-| Boost *(planned: the input is read but the boost meter isn't built yet)* | `B` | `F` / `B` |
+| Boost *(both modes, when the meter is full)* | `B` | `Shift` / `B` (`F` also works) |
+| Ready *(start line)* | `A` | `Ctrl` |
+
+On the start line, read the track and controls, then press READY (`Ctrl` on keyboard, `A` on a controller; in Manual on a controller, hold it as the clutch). Then wait for green: in Auto press throttle on green, in Manual hold the clutch, then release it (with throttle) on green. Going before green costs 0.50 s.
 
 **Menu, booth, and audio controls**
 
@@ -93,6 +99,7 @@ Every riding and menu action works on both a standard gamepad (Xbox / PlayStatio
 | Exit to the demo (attract) screen | Pause menu → `EXIT TO DEMO SCREEN` | Pause menu → `EXIT TO DEMO SCREEN` |
 | Volume down / up | Pause menu → `VOLUME`, then `D-pad` ◀ ▶ | `-` / `=` (or the `VOL` slider in the bottom bar) |
 | Mute / unmute sound (SFX + engine) | `R3` | `U` |
+| Ghost rider on / off (saved) | Pause menu → `GHOST RIDER` | `G` (or the pause menu) |
 | Open the second-screen live leaderboard | — | `2ND SCREEN` button in the bottom bar (mouse) |
 | Toggle adaptive music | — | `K` |
 | Reduced motion (disables shake, flashes & rumble) | — | `V` |
@@ -186,7 +193,7 @@ throttle-cloud9/
 │       ├── sponsors-detailed.json  Detailed background photo banner config (.png / .jpg)
 │       └── svg/                Brand logo, Auto sportbike, Manual cafe racer, rider & flames
 │
-├── tests/                      22 Vitest suites (106 tests, headless, no browser needed)
+├── tests/                      27 Vitest suites (144 tests, headless, no browser needed)
 ├── docs/                       Design, physics spec, build log, credits, screenshots & video script
 ├── blog/                       Project story write-up (`project-story.md`) & Devpost guide (`README.md`)
 ├── prompts/                    The step-by-step prompts used to build the game
@@ -230,7 +237,7 @@ flowchart LR
 npm test
 ```
 
-All **22 suites (106 tests)** run headlessly with Vitest:
+All **27 suites (144 tests)** run headlessly with Vitest:
 
 | Suite | What it proves |
 |---|---|
@@ -240,7 +247,7 @@ All **22 suites (106 tests)** run headlessly with Vitest:
 | `determinism.test.ts` | Identical recorded inputs produce identical simulation states every time |
 | `tracks-and-scoring.test.ts` | Three tracks, finish runoff braking, wheelie/nosie/flip/landing scoring, Top 5 10-char names, duplicate-score confirmation, Clear All |
 | `level-design.test.ts` | Course pacing curve, opening hill clearance, APEX RIDGE launch ramp big-air & 360° loop traversal |
-| `attract.test.ts` | Booth Attract Mode 15 s idle timeout, active-ride protection, demo cycling, autopilot traversal across all 3 tracks, and no instant re-wake from the button that chose Exit to demo |
+| `attract.test.ts` | Booth Attract Mode 15 s idle timeout, active-ride protection, no timeout from results or pause, demo cycling, autopilot traversal across all 3 tracks, and no instant re-wake from the button that chose Exit to demo |
 | `camera.test.ts` | Ballistic landing prediction, simultaneous bike+landing framing, Action Mode pullback, and 25%–200% zoom invariance |
 | `hud-layout.test.ts` | Safe-area non-overlap, curved tachometer segments, shift lights, and 25%–200% zoom / 720p–4K invariance |
 | `modal-layout.test.ts` | Top 5 qualification and viewport/zoom-invariant modal & quickbar scaling across 11 booth resolutions |
@@ -251,11 +258,16 @@ All **22 suites (106 tests)** run headlessly with Vitest:
 | `assets.test.ts` | Valid offline Auto sportbike & Manual cafe-racer SVGs, animations, `sponsors.json`, and `sponsors-detailed.json` photo banners (no real brands) |
 | `on-screen-keyboard.test.ts` | On-screen keyboard layout, cursor movement and key input for player names |
 | `track-title.test.ts` | Start-line detection and big track-title fade |
-| `controls-hint.test.ts` | Keyboard vs controller hints, Manual-only shift/clutch, start prompt, slow fade on launch |
+| `controls-hint.test.ts` | Keyboard vs controller hints, Manual-only shift/clutch, AUTO / MANUAL mode tag, start prompt, slow fade on launch |
+| `manual-style.test.ts` | SVG recolour helper; Manual bike, rider and flame art has no Auto blue left and uses neon red; Auto art stays blue |
 | `volume.test.ts` | Volume clamp/step, squared gain curve, save/load with bad or blocked storage |
 | `second-screen.test.ts` | Track tabs with Auto/Manual top 5, open-slot padding, DNF format, tab rotation |
 | `spawn-landing.test.ts` | The drop onto the course at start, restart and crash respawn never scores a landing or clean landing |
 | `celebration.test.ts` | Finish fireworks schedule (on screen, alternating sides, in order), confetti launch direction, frame-split particle stepping, results delay vs timeout |
+| `start-lights.test.ts` | READY step (nothing starts and no false start until the rider is ready), reds one by one then green, bike held on the line, false start +0.50 s (Auto throttle; Manual clutch release), reaction time, no lights in the demo, determinism, re-arm on restart |
+| `boost.test.ts` | Starts full, fires on the button in both modes, CHARGING when pressed early, boosted bike out-accelerates an identical one, meter gains (passive refill, clean landing, wheelie, redline upshift), no boost before green |
+| `ghost.test.ts` | Ghost recording rate, smooth replay, flip interpolation, only a higher score replaces the ghost (time breaks ties), rejects bad or old time-based saves, storage per track and mode, blocked storage, toggle saved |
+| `run-summary.test.ts` | Results REACTION / FALSE START chip; boost meter hint (PRESS SHIFT / B, CHARGING) |
 
 ---
 
@@ -303,7 +315,7 @@ All **22 suites (106 tests)** run headlessly with Vitest:
 | Full keyboard & gamepad controls (riding + menus, `View` pause), last-used input hints, tuned haptics & 6-bus procedural Web Audio + adaptive music | ✅ Built and unit-tested (live controller feel, rumble & acoustic balance require manual playtest) |
 | Start-line track title & device-matched control hints, master volume slider, pause → exit to demo | ✅ Built and unit-tested |
 | Second-screen glass live leaderboard with rotating track tabs | ✅ Built and unit-tested |
-| Start lights and false start, ghost rider, boost meter | 🛠️ Designed in `docs/DESIGN.md`, not yet built |
+| Start lights and false start, reaction time, boost meter, ghost rider with pause-menu toggle | ✅ Built and unit-tested (attract demo still uses the autopilot, not the ghost; the sky does not yet turn bluer when ahead of the ghost) |
 
 ---
 

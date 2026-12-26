@@ -71,6 +71,19 @@ export class LayeredSfxBank {
       case 'finish':
         this.playFinish(dest, now, p);
         break;
+      case 'lightRed':
+        this.playStartBeep(dest, now, 440 * p, 0.14);
+        break;
+      case 'lightGreen':
+        this.playStartBeep(dest, now, 880 * p, 0.42);
+        break;
+      case 'falseStart':
+        this.playFalseStart(dest, now, p);
+        break;
+      case 'boostReady':
+        this.toneSweep(dest, now, 0.1, { wave: 'triangle', freqStart: 660 * p, freqEnd: 880 * p, gain: 0.12 });
+        this.toneSweep(dest, now + 0.1, 0.14, { wave: 'triangle', freqStart: 990 * p, freqEnd: 1320 * p, gain: 0.12 });
+        break;
       case 'firework':
         this.playFirework(dest, now, p, v);
         break;
@@ -376,6 +389,33 @@ export class LayeredSfxBank {
       osc.start(now + idx * 0.045);
       osc.stop(now + 1.12);
     });
+  }
+
+  /** Start-light beep: clean square tone, like a race start gantry. */
+  private playStartBeep(dest: AudioNode, now: number, hz: number, duration: number): void {
+    const osc = this.context.createOscillator();
+    const filter = this.context.createBiquadFilter();
+    const gain = this.context.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(hz, now);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(hz * 4, now);
+    gain.gain.setValueAtTime(0.0008, now);
+    gain.gain.linearRampToValueAtTime(0.1, now + 0.008);
+    gain.gain.setValueAtTime(0.1, now + duration - 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  /** False start: two low buzzes. */
+  private playFalseStart(dest: AudioNode, now: number, pitch: number): void {
+    for (const at of [0, 0.2]) {
+      this.toneSweep(dest, now + at, 0.16, { wave: 'sawtooth', freqStart: 140 * pitch, freqEnd: 120 * pitch, gain: 0.16 });
+    }
   }
 
   /** Firework: deep launch-burst thump + airy boom, then a scatter of firecracker crackles. */

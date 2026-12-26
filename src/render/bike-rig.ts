@@ -1,6 +1,6 @@
 import { AnimatedSprite, Container, Graphics, Sprite, TilingSprite, type Ticker } from 'pixi.js';
 import type { GameAssets } from '../assets/registry';
-import { DISPLAY, ENGINE } from '../config';
+import { BOOST_FLAME_STYLE, DISPLAY, ENGINE, MANUAL_STYLE } from '../config';
 import type { RideMode } from '../sim/input';
 import type { SimulationSnapshot } from '../sim/sim';
 
@@ -63,8 +63,14 @@ export class BikeRig {
   private riderTuck = 0;
   private lastRearDist = 0.52;
   private currentMode: RideMode | null = null;
+  /** Which flame frames are loaded: null = reload after a mode change. */
+  private flameBoosting: boolean | null = null;
 
-  constructor(assets: GameAssets) {
+  /** Ghost bikes skip the headlight, exhaust flame and wheel blur so they stay quiet. */
+  private readonly isGhost: boolean;
+
+  constructor(assets: GameAssets, options: { ghost?: boolean } = {}) {
+    this.isGhost = options.ghost ?? false;
     this.assets = assets;
     this.rearWheelSprite = assets.createWorldSprite('bikeWheel');
     this.frontWheelSprite = assets.createWorldSprite('bikeWheel');
@@ -87,7 +93,8 @@ export class BikeRig {
       .lineTo(4.2, 0.92)
       .lineTo(4.2, -0.58)
       .closePath()
-      .fill({ color: DISPLAY.palette.blue, alpha: 0.15 });
+      // White so it can be tinted per mode: blue for Auto, neon red for Manual.
+      .fill({ color: 0xffffff, alpha: 0.15 });
     this.headlightCone.blendMode = 'add';
 
     // Drifting hand-drawn doodles masked to the white fairing area
@@ -157,9 +164,27 @@ export class BikeRig {
     this.forkSprite.texture = this.assets.getTexture(isPro ? 'bikeCafeFork' : 'bikeFork');
     this.swingarmSprite.texture = this.assets.getTexture(isPro ? 'bikeCafeSwingarm' : 'bikeSwingarm');
 
+    // Manual wears neon red: rider suit, helmet and visor, exhaust flame, headlight, wheel blur.
+    this.riderSprite.texture = this.assets.getTexture(isPro ? 'bikeRiderManual' : 'bikeRider');
+    this.flameBoosting = null;
+    const accent = isPro ? MANUAL_STYLE.accent : DISPLAY.palette.blue;
+    this.headlightCone.tint = accent;
+    this.rearSpeedBlur.tint = accent;
+    this.frontSpeedBlur.tint = accent;
+
     this.doodleOverlay.visible = profile.showFairingDoodles;
     this.flameSprite.position.set(profile.flamePos.x, profile.flamePos.y);
     this.headlightCone.position.set(profile.headlightOffset.x, profile.headlightOffset.y);
+  }
+
+  /** Normal flame (Auto blue / Manual red), or the red-and-blue boost flame while boosting. */
+  private applyFlameFrames(mode: RideMode, boosting: boolean): void {
+    if (this.flameBoosting === boosting) return;
+    this.flameBoosting = boosting;
+    const anim = boosting ? 'exhaustFlameBoostAnim' : mode === 'pro' ? 'exhaustFlameManualAnim' : 'exhaustFlameAnim';
+    this.flameSprite.textures = this.assets.getAnimationFrames(anim);
+    // Swapping frames stops the animation in Pixi; keep the flame flickering.
+    this.flameSprite.play();
   }
 
   triggerBackfire(): void {
@@ -176,6 +201,8 @@ export class BikeRig {
     squashY = 1,
   ): void {
     this.applyModeVisuals(snapshot.mode);
+    const boosting = snapshot.boostActive && !snapshot.crashed;
+    this.applyFlameFrames(snapshot.mode, boosting);
     const profile = BIKE_VISUAL_PROFILES[snapshot.mode];
 
     this.animTime += dtSeconds;
@@ -240,7 +267,7 @@ export class BikeRig {
     // Multi-frame animated exhaust flame + shift backfire pop
     const flameRpmNorm = Math.max(0, (snapshot.rpm - 4800) / (ENGINE.redlineRpm - 4800));
     const backfireActive = this.backfireTimer > 0 && !snapshot.crashed;
-    const showFlame = (!snapshot.stalled && !snapshot.crashed && flameRpmNorm > 0.12) || backfireActive;
+    const showFlame = (!snapshot.stalled && !snapshot.crashed && flameRpmNorm > 0.12) || backfireActive || boosting;
     this.flameSprite.visible = showFlame;
     if (showFlame) {
       this.flameSprite.animationSpeed = (16 + flameRpmNorm * 18) / 60;
@@ -249,10 +276,12 @@ export class BikeRig {
       const flicker = 0.88 + 0.18 * Math.sin(this.animTime * 48);
       const baseScaleX = 0.76 / this.flameSprite.texture.width;
       const baseScaleY = 0.3 / this.flameSprite.texture.height;
-      const scaleLen = (0.48 + flameRpmNorm * 0.95) * flicker * backfireBoost;
-      const scaleThick = (0.68 + flameRpmNorm * 0.45) * (backfireActive ? 1.25 : 1);
+      const boostLen = boosting ? BOOST_FLAME_STYLE.lengthScale : 1;
+      const boostThick = boosting ? BOOST_FLAME_STYLE.thicknessScale : 1;
+      const scaleLen = (0.48 + flameRpmNorm * 0.95) * flicker * backfireBoost * boostLen;
+      const scaleThick = (0.68 + flameRpmNorm * 0.45) * (backfireActive ? 1.25 : 1) * boostThick;
       this.flameSprite.scale.set(baseScaleX * scaleLen, -baseScaleY * scaleThick);
-      this.flameSprite.alpha = Math.min(1, 0.4 + flameRpmNorm * 0.6 + (backfireActive ? 0.3 : 0));
+      this.flameSprite.alpha = Math.min(1, 0.4 + flameRpmNorm * 0.6 + (backfireActive ? 0.3 : 0) + (boosting ? 0.4 : 0));
     }
 
     // Update wheels directly from Planck positions & angles + high-speed blur glow
@@ -281,12 +310,19 @@ export class BikeRig {
     const forkScaleX = 0.14 / this.forkSprite.texture.width;
     const forkScaleY = (frontDist / 0.86) / this.forkSprite.texture.height;
     this.forkSprite.scale.set(forkScaleX, -forkScaleY);
+
+    if (this.isGhost) {
+      this.headlightCone.visible = false;
+      this.flameSprite.visible = false;
+      this.rearSpeedBlur.visible = false;
+      this.frontSpeedBlur.visible = false;
+    }
   }
 
   private createSpeedBlurRing(): Graphics {
     const ring = new Graphics()
       .circle(0, 0, 0.215)
-      .stroke({ color: DISPLAY.palette.blue, width: 0.045, alpha: 0.75 });
+      .stroke({ color: 0xffffff, width: 0.045, alpha: 0.75 }); // tinted per mode
     ring.blendMode = 'add';
     ring.alpha = 0;
     return ring;

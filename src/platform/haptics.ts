@@ -2,7 +2,7 @@ import { ENGINE, RUMBLE } from '../config';
 import type { RideMode } from '../sim/input';
 import type { RunStatus, SimulationEvent } from '../sim/sim';
 
-export type HapticEvent = SimulationEvent | 'boost';
+export type HapticEvent = SimulationEvent;
 
 export interface HapticCommand {
   readonly duration: number;
@@ -122,6 +122,16 @@ function buildEventProfile(event: HapticEvent, options: HapticEventOptions): Eve
         strong: 0.08,
         weak: 0.16,
       };
+    case 'lightRed':
+      return { priority: 20, duration: RUMBLE.lightRedDurationMs, strong: 0, weak: 0.14 };
+    case 'lightGreen':
+      return { priority: 60, duration: RUMBLE.lightGreenDurationMs, strong: 0.3, weak: 0.3 };
+    case 'falseStart':
+      return { priority: 75, duration: RUMBLE.falseStartDurationMs, strong: 0.4, weak: 0.1 };
+    case 'boostReady':
+      return { priority: 25, duration: RUMBLE.boostReadyDurationMs, strong: 0, weak: 0.2 };
+    case 'boostCharging':
+      return { priority: 15, duration: RUMBLE.lightRedDurationMs, strong: 0, weak: 0.08 };
   }
 }
 

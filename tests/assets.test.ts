@@ -64,7 +64,7 @@ describe('asset manifest and sponsors', () => {
     }
   });
 
-  it('ships a dedicated cafe-racer asset set for Pro mode with matching world dimensions and blue accents', () => {
+  it('ships a dedicated cafe-racer asset set for Pro mode with matching world dimensions and neon-red Manual accents', () => {
     const pairs = [
       ['bikeBody', 'bikeCafeBody'],
       ['bikeWheel', 'bikeCafeWheel'],
@@ -78,7 +78,7 @@ describe('asset manifest and sponsors', () => {
       expect(pro.worldSize).toEqual(rookie.worldSize);
       expect(pro.anchor).toEqual(rookie.anchor);
       expect(pro.resolution).toBe(rookie.resolution);
-      expect(pro.rawSvg).toContain('#00AEEF');
+      expect(pro.rawSvg).toContain('#FF1F45'); // Manual wears neon red, Auto stays blue
       expect(pro.rawSvg).not.toMatch(/royal\s*enfield|cloud9|jetbrains|riot/i);
     }
   });

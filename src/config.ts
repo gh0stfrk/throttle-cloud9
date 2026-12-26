@@ -109,6 +109,59 @@ export const RUN_RULES = {
   finishAutoBrake: 0.82,
 } as const;
 
+/**
+ * Start lights (docs/DESIGN.md): red lights come on one by one, a random hold, then green.
+ * The clock starts at green. The random hold is the only randomness allowed near a run;
+ * main.ts supplies it, so the simulation itself stays deterministic.
+ */
+export const START_LIGHTS = {
+  lightCount: 3,
+  /** The red lights come on evenly over this time (0, 0.4, 0.8 s for 3 lights). */
+  buildSeconds: 1.2,
+  /** Random wait after the build-up before green. */
+  minHoldSeconds: 1.0,
+  maxHoldSeconds: 2.5,
+  /** Going before green: added to the clock at green. */
+  falseStartPenaltySeconds: 0.5,
+  /** "Going" = throttle above this, with the clutch out in Manual (clutch input below goClutchMax). */
+  goThrottle: 0.05,
+  goClutchMax: 0.5,
+} as const;
+
+/**
+ * Boost: fires on the boost button in both modes (keyboard Shift / B, controller B) when the
+ * meter is full. Starts each run full, refills slowly over time and faster from wheelies,
+ * clean landings and Manual upshifts near the redline.
+ */
+export const BOOST = {
+  capacity: 100,
+  /** Charge at the start of every run, so the first press always works. */
+  startingCharge: 100,
+  /** Slow background refill, so every rider gets boosts without stunts (20 s to full). */
+  passivePerSecond: 5,
+  /** While a wheelie is held. */
+  wheeliePerSecond: 22,
+  cleanLanding: 20,
+  /** Manual upshift with the engine at or above this fraction of the redline. */
+  redlineShiftFraction: 0.88,
+  redlineShift: 15,
+  /** Extra drive while boosting: rear-wheel motor torque multiplier. */
+  driveMultiplier: 1.3,
+  durationSeconds: 1.5,
+} as const;
+
+/** Ghost rider: best finished run per track and mode, replayed as a see-through bike. */
+export const GHOST = {
+  sampleHz: 20,
+  storageKeyPrefix: 'throttle_ghost_v1',
+  /** Pause-menu toggle, saved between visits. */
+  enabledStorageKey: 'throttle.ghost',
+  defaultEnabled: true,
+  /** How see-through the ghost bike is. */
+  alpha: 0.38,
+  tint: 0xbfe9ff,
+} as const;
+
 export const LEADERBOARD = {
   maxNameLength: 10,
   maxEntriesPerBoard: 10,
@@ -233,6 +286,11 @@ export const RUMBLE = {
   shiftDurationMs: 40,
   shiftBlockedDurationMs: 55,
   boostDurationMs: 75,
+  /** Start lights: soft tick per red light, firmer kick at green, buzz on a false start. */
+  lightRedDurationMs: 40,
+  lightGreenDurationMs: 110,
+  falseStartDurationMs: 160,
+  boostReadyDurationMs: 60,
   stuntDurationMs: 45,
   flipDurationMs: 85,
   checkpointDurationMs: 40,
@@ -364,7 +422,7 @@ export const TRACK_TITLE = {
 /** Start-of-run control hints under the track title. Visual only. */
 export const CONTROLS_HINT = {
   /** Vertical centre of the hint row as a fraction of screen height. */
-  centerScreenY: 0.53,
+  centerScreenY: 0.585,
   fadeInSeconds: 0.3,
   /** Slow fade that starts the moment the rider moves off the start line. */
   fadeOutSeconds: 2.0,
@@ -372,6 +430,15 @@ export const CONTROLS_HINT = {
   keyFontSize: 26,
   labelFontSize: 20,
   promptFontSize: 24,
+  /** AUTO / MANUAL tag above the controls, and its one-line explanation. */
+  modeTitleFontSize: 30,
+  /** Start lights drawn in the prompt row. */
+  lightRadius: 17,
+  lightGap: 12,
+  lightRed: 0xff2b3a,
+  lightGreen: 0x35ff7a,
+  lightOff: 0x1a2a40,
+  modeDetailFontSize: 21,
   /** Never wider than this fraction of the screen. */
   maxWidthFraction: 0.92,
 } as const;
@@ -418,4 +485,48 @@ export const CELEBRATION = {
   sparkLifeSeconds: 1.35,
   /** Firecracker twinkles after each burst. */
   cracklesPerBurst: 14,
+} as const;
+
+/**
+ * Manual (Pro) mode wears neon red so it reads differently from Auto's blue at a glance:
+ * bike accents, rider suit and helmet, visor tint, headlight and exhaust flame.
+ * Each blue in the shared SVG art maps to a red of similar brightness.
+ */
+export const MANUAL_STYLE = {
+  /** Main neon red, also used for the headlight, wheel blur and the start-line mode tag. */
+  accent: 0xff1f45,
+  /** Blue (Auto) colour in the SVG art -> neon red (Manual). Upper-case #RRGGBB. */
+  svgRecolor: {
+    '#00AEEF': '#FF1F45', // main accent
+    '#0082C8': '#C4102F', // suit shade
+    '#006FA6': '#A50D29', // deep accent
+    '#22C8FF': '#FF4D68', // highlight
+    '#38D4FF': '#FF5A72',
+    '#56D4FF': '#FF6F84',
+    '#8CE8FF': '#FFA3B1', // pale glint
+    '#0B2A4A': '#3A0A16', // visor mid-tint
+  },
+  /** Extra swaps for the exhaust flame only: amber body turns hot orange-red. */
+  flameRecolor: {
+    '#FFB547': '#FF5A3D',
+  },
+} as const;
+
+/**
+ * Exhaust flame while boost burns, in both modes: Auto's blue outer flame wrapped round
+ * Manual's neon-red body, so a boost looks different from either mode's normal flame.
+ */
+export const BOOST_FLAME_STYLE = {
+  flameRecolor: {
+    '#00AEEF': '#00AEEF', // outer flame stays Auto blue
+    '#FFB547': '#FF1F45', // body turns Manual neon red
+  },
+  /** Flame length and thickness multipliers while boosting. */
+  lengthScale: 1.35,
+  thicknessScale: 1.2,
+} as const;
+
+/** Auto mode accent, for the start-line mode tag. */
+export const AUTO_STYLE = {
+  accent: 0x00aeef,
 } as const;

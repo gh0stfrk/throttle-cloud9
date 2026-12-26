@@ -18,11 +18,22 @@ import starSparkleSvg from './svg/star-sparkle.svg?raw';
 import sponsorsData from './sponsors.json';
 import detailedSponsorsData from './sponsors-detailed.json';
 import type { TrackId } from '../sim/course';
+import { BOOST_FLAME_STYLE, MANUAL_STYLE } from '../config';
+import { recolorSvg } from './recolor';
+
+/** Manual mode's neon-red version of a shared blue drawing. */
+const manualRed = (raw: string): string => recolorSvg(raw, MANUAL_STYLE.svgRecolor);
+/** Neon-red exhaust flame: accents plus the amber body. */
+const manualFlame = (raw: string): string =>
+  recolorSvg(raw, { ...MANUAL_STYLE.svgRecolor, ...MANUAL_STYLE.flameRecolor });
+/** Boost flame (both modes): blue outer flame with a neon-red body. */
+const boostFlame = (raw: string): string => recolorSvg(raw, BOOST_FLAME_STYLE.flameRecolor);
 
 export type AssetId =
   | 'bikeBody'
   | 'bikeCafeBody'
   | 'bikeRider'
+  | 'bikeRiderManual'
   | 'bikeWheel'
   | 'bikeCafeWheel'
   | 'bikeFork'
@@ -34,11 +45,17 @@ export type AssetId =
   | 'exhaustFlame'
   | 'exhaustFlame2'
   | 'exhaustFlame3'
+  | 'exhaustFlameManual'
+  | 'exhaustFlameManual2'
+  | 'exhaustFlameManual3'
+  | 'exhaustFlameBoost'
+  | 'exhaustFlameBoost2'
+  | 'exhaustFlameBoost3'
   | 'rampChevron1'
   | 'rampChevron2'
   | 'brandLogo';
 
-export type AnimatedAssetId = 'exhaustFlameAnim' | 'rampChevronAnim';
+export type AnimatedAssetId = 'exhaustFlameAnim' | 'exhaustFlameManualAnim' | 'exhaustFlameBoostAnim' | 'rampChevronAnim';
 
 export interface AnimatedAssetDefinition {
   readonly id: AnimatedAssetId;
@@ -105,7 +122,7 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
   },
   bikeCafeBody: {
     id: 'bikeCafeBody',
-    rawSvg: bikeCafeBodySvg,
+    rawSvg: manualRed(bikeCafeBodySvg),
     resolution: 3,
     anchor: { x: 0.5, y: 0.62 },
     worldSize: { width: 1.88, height: 0.94 },
@@ -113,6 +130,13 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
   bikeRider: {
     id: 'bikeRider',
     rawSvg: bikeRiderSvg,
+    resolution: 3,
+    anchor: { x: 0.52, y: 0.62 },
+    worldSize: { width: 1.05, height: 1.16 },
+  },
+  bikeRiderManual: {
+    id: 'bikeRiderManual',
+    rawSvg: manualRed(bikeRiderSvg),
     resolution: 3,
     anchor: { x: 0.52, y: 0.62 },
     worldSize: { width: 1.05, height: 1.16 },
@@ -126,7 +150,7 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
   },
   bikeCafeWheel: {
     id: 'bikeCafeWheel',
-    rawSvg: bikeCafeWheelSvg,
+    rawSvg: manualRed(bikeCafeWheelSvg),
     resolution: 3,
     anchor: { x: 0.5, y: 0.5 },
     worldSize: { width: 0.64, height: 0.64 },
@@ -140,7 +164,7 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
   },
   bikeCafeFork: {
     id: 'bikeCafeFork',
-    rawSvg: bikeCafeForkSvg,
+    rawSvg: manualRed(bikeCafeForkSvg),
     resolution: 3,
     anchor: { x: 0.5, y: 0.08 },
     worldSize: { width: 0.14, height: 0.48 },
@@ -154,7 +178,7 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
   },
   bikeCafeSwingarm: {
     id: 'bikeCafeSwingarm',
-    rawSvg: bikeCafeSwingarmSvg,
+    rawSvg: manualRed(bikeCafeSwingarmSvg),
     resolution: 3,
     anchor: { x: 0.88, y: 0.5 },
     worldSize: { width: 0.58, height: 0.17 },
@@ -180,6 +204,34 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
     anchor: { x: 0.96, y: 0.5 },
     worldSize: { width: 0.72, height: 0.28 },
   },
+  exhaustFlameManual: {
+    id: 'exhaustFlameManual',
+    rawSvg: manualFlame(exhaustFlameSvg),
+    resolution: 2,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.72, height: 0.28 },
+  },
+  exhaustFlameBoost: {
+    id: 'exhaustFlameBoost',
+    rawSvg: boostFlame(exhaustFlameSvg),
+    resolution: 2,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.72, height: 0.28 },
+  },
+  exhaustFlameBoost2: {
+    id: 'exhaustFlameBoost2',
+    rawSvg: boostFlame(exhaustFlame2Svg),
+    resolution: 2,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.72, height: 0.28 },
+  },
+  exhaustFlameBoost3: {
+    id: 'exhaustFlameBoost3',
+    rawSvg: boostFlame(exhaustFlame3Svg),
+    resolution: 2,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.72, height: 0.28 },
+  },
   exhaustFlame2: {
     id: 'exhaustFlame2',
     rawSvg: exhaustFlame2Svg,
@@ -187,9 +239,23 @@ export const ASSET_MANIFEST: Record<AssetId, AssetDefinition> = {
     anchor: { x: 0.96, y: 0.5 },
     worldSize: { width: 0.72, height: 0.28 },
   },
+  exhaustFlameManual2: {
+    id: 'exhaustFlameManual2',
+    rawSvg: manualFlame(exhaustFlame2Svg),
+    resolution: 2,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.72, height: 0.28 },
+  },
   exhaustFlame3: {
     id: 'exhaustFlame3',
     rawSvg: exhaustFlame3Svg,
+    resolution: 2,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.72, height: 0.28 },
+  },
+  exhaustFlameManual3: {
+    id: 'exhaustFlameManual3',
+    rawSvg: manualFlame(exhaustFlame3Svg),
     resolution: 2,
     anchor: { x: 0.96, y: 0.5 },
     worldSize: { width: 0.72, height: 0.28 },
@@ -221,6 +287,20 @@ export const ANIMATED_ASSET_MANIFEST: Record<AnimatedAssetId, AnimatedAssetDefin
   exhaustFlameAnim: {
     id: 'exhaustFlameAnim',
     frames: ['exhaustFlame', 'exhaustFlame2', 'exhaustFlame3'],
+    fps: 18,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.76, height: 0.3 },
+  },
+  exhaustFlameManualAnim: {
+    id: 'exhaustFlameManualAnim',
+    frames: ['exhaustFlameManual', 'exhaustFlameManual2', 'exhaustFlameManual3'],
+    fps: 18,
+    anchor: { x: 0.96, y: 0.5 },
+    worldSize: { width: 0.76, height: 0.3 },
+  },
+  exhaustFlameBoostAnim: {
+    id: 'exhaustFlameBoostAnim',
+    frames: ['exhaustFlameBoost', 'exhaustFlameBoost2', 'exhaustFlameBoost3'],
     fps: 18,
     anchor: { x: 0.96, y: 0.5 },
     worldSize: { width: 0.76, height: 0.3 },

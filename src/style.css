@@ -566,7 +566,7 @@ canvas {
 
 .rl-run-chips {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   margin-bottom: 14px;
   background: rgba(6, 16, 31, 0.56);
   border: 1px solid rgba(0, 174, 239, 0.18);
@@ -606,9 +606,18 @@ canvas {
   color: #ff318c;
 }
 
+.rl-chip.is-good {
+  background: rgba(53, 255, 122, 0.08);
+}
+
+.rl-chip.is-good .rl-chip-val {
+  color: #35ff7a;
+}
+
 .rl-chip-label {
   font: 700 10px/1 'Chakra Petch', sans-serif;
-  letter-spacing: 1.8px;
+  letter-spacing: 1.1px;
+  white-space: nowrap;
   color: #8fb4d8;
   margin-top: 3px;
 }

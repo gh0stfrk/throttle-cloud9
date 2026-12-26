@@ -6,6 +6,19 @@ export interface AttractIdleUpdate {
   readonly warningSecondsLeft: number | null;
 }
 
+/**
+ * Screens the idle timer may NOT leave for the demo, so nobody loses a run: the results /
+ * name entry after a finish, the pause menu, and a finished run waiting for its results.
+ */
+export function idleTimerMayReturnToDemo(
+  screen: 'none' | 'attract' | 'pause' | 'tracks' | 'leaderboard' | 'results',
+  runStatus: RunStatus,
+): boolean {
+  if (screen === 'results' || screen === 'pause') return false;
+  if (screen === 'none' && runStatus !== 'racing') return false;
+  return true;
+}
+
 export interface AttractDemoUpdate {
   readonly shouldCycleTrack: boolean;
 }

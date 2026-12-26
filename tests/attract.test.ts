@@ -99,3 +99,18 @@ describe('computeAttractPilotInput (deterministic demo rider)', () => {
     expect(attract.canWake(true)).toBe(true);
   });
 });
+
+describe('idle timer never costs a player their run', () => {
+  it('does not return to the demo from results (name entry) or the pause menu', async () => {
+    const { idleTimerMayReturnToDemo } = await import('../src/platform/attract-controller');
+    expect(idleTimerMayReturnToDemo('results', 'finished')).toBe(false);
+    expect(idleTimerMayReturnToDemo('results', 'timeout')).toBe(false);
+    expect(idleTimerMayReturnToDemo('pause', 'racing')).toBe(false);
+    // A finished run waiting for its results screen is safe too.
+    expect(idleTimerMayReturnToDemo('none', 'finished')).toBe(false);
+    // Idle on the start line, Tracks or Leaderboard still returns to the demo.
+    expect(idleTimerMayReturnToDemo('none', 'racing')).toBe(true);
+    expect(idleTimerMayReturnToDemo('tracks', 'racing')).toBe(true);
+    expect(idleTimerMayReturnToDemo('leaderboard', 'finished')).toBe(true);
+  });
+});

@@ -139,7 +139,8 @@ export class InputController {
       shiftUp: this.shiftUpPending || padShiftUp,
       shiftDown: this.shiftDownPending || padShiftDown,
       clutch: Math.max(Number(this.keys.has('Space')), padClutch),
-      boost: this.keys.has('KeyF') || this.keys.has('KeyB') || padBoost,
+      // Boost: Shift (either side) or B; F kept as an alias.
+      boost: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.keys.has('KeyB') || this.keys.has('KeyF') || padBoost,
     };
     this.shiftUpPending = false;
     this.shiftDownPending = false;

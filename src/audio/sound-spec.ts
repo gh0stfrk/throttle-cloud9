@@ -11,6 +11,10 @@ export type SoundCue =
   | 'checkpoint'
   | 'finish'
   | 'firework'
+  | 'lightRed'
+  | 'lightGreen'
+  | 'falseStart'
+  | 'boostReady'
   | 'timeout'
   | 'boost'
   | 'decelPop'
@@ -122,6 +126,46 @@ export const CUE_SPECS: Record<SoundCue, CueSpec> = {
       { targetBus: 'vehicle', duckDb: -5, holdSeconds: 0.35, releaseSeconds: 0.5 },
       { targetBus: 'ambience', duckDb: -6, holdSeconds: 0.35, releaseSeconds: 0.5 },
     ],
+  },
+  lightRed: {
+    cue: 'lightRed',
+    bus: 'critical',
+    priority: 90,
+    durationSeconds: 0.16,
+    variationCount: 1,
+    pitchJitter: 0,
+    minCooldownSeconds: 0.1,
+    duckRules: [{ targetBus: 'music', duckDb: -4, holdSeconds: 0.1, releaseSeconds: 0.3 }],
+  },
+  lightGreen: {
+    cue: 'lightGreen',
+    bus: 'critical',
+    priority: 95,
+    durationSeconds: 0.5,
+    variationCount: 1,
+    pitchJitter: 0,
+    minCooldownSeconds: 0.2,
+    duckRules: [{ targetBus: 'music', duckDb: -6, holdSeconds: 0.2, releaseSeconds: 0.4 }],
+  },
+  falseStart: {
+    cue: 'falseStart',
+    bus: 'critical',
+    priority: 96,
+    durationSeconds: 0.45,
+    variationCount: 1,
+    pitchJitter: 0,
+    minCooldownSeconds: 0.3,
+    duckRules: [{ targetBus: 'music', duckDb: -6, holdSeconds: 0.2, releaseSeconds: 0.4 }],
+  },
+  boostReady: {
+    cue: 'boostReady',
+    bus: 'ui',
+    priority: 55,
+    durationSeconds: 0.25,
+    variationCount: 1,
+    pitchJitter: 0.02,
+    minCooldownSeconds: 0.3,
+    duckRules: [],
   },
   firework: {
     cue: 'firework',

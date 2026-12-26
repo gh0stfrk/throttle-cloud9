@@ -14,6 +14,8 @@ export interface EngineStepInput {
   clutchLoadTorque: number;
   mode: RideMode;
   deltaSeconds: number;
+  /** Boost: multiplies engine drive torque (1 = normal). */
+  torqueMultiplier?: number;
 }
 
 export function createEngineState(rpm: number = ENGINE.idleRpm): EngineState {
@@ -61,7 +63,7 @@ export function stepEngine(state: EngineState, input: EngineStepInput): EngineSt
   if (limiterActive && state.rpm <= ENGINE.limiterReturnRpm) limiterActive = false;
 
   const engineBrake = (ENGINE.engineBrakeBaseNm + state.rpm * ENGINE.engineBrakePerRpmNm) * (1 - throttle);
-  const driveTorque = limiterActive ? 0 : fullThrottleTorque(state.rpm) * throttle;
+  const driveTorque = limiterActive ? 0 : fullThrottleTorque(state.rpm) * throttle * (input.torqueMultiplier ?? 1);
   const idleSupport = input.mode === 'rookie' || clutchEngagement < 0.1
     ? Math.max(0, ENGINE.idleRpm - state.rpm) * ENGINE.idleRecoveryGain
     : 0;

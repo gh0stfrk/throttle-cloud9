@@ -78,6 +78,11 @@ export class TrackTitleLayer extends Container {
     }
   }
 
+  /** How much of the title is showing right now, 0..1. */
+  get shownAmount(): number {
+    return this.visible ? this.fade : 0;
+  }
+
   update(
     snapshot: SimulationSnapshot,
     width: number,

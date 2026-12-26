@@ -72,6 +72,8 @@ export class RoadLayer extends Container {
   private readonly loopPulses: LoopPulseNode[] = [];
   private readonly launchBeacons: LaunchLipBeacon[] = [];
   private readonly gantryBeacons: GantryBeacon[] = [];
+  /** The START gantry, faded while the big track title is up so the two don't overlap. */
+  private startGantry: Container | null = null;
   private readonly checkpoints: CheckpointNode[] = [];
   private readonly sponsorBoards: SponsorBoardNode[] = [];
   private elapsedSeconds = 0;
@@ -495,7 +497,7 @@ export class RoadLayer extends Container {
 
   private buildTracksideProps(): void {
     // Start gate
-    this.addGantry(this.track.startX, 'START', DISPLAY.palette.blue);
+    this.startGantry = this.addGantry(this.track.startX, 'START', DISPLAY.palette.blue);
 
     // Finish gate
     this.addGantry(this.track.finishX, 'FINISH', DISPLAY.palette.amber);
@@ -538,7 +540,8 @@ export class RoadLayer extends Container {
     this.propsContainer.addChild(barrier);
   }
 
-  private addGantry(x: number, label: string, accent: number): void {
+  private addGantry(x: number, label: string, accent: number): Container {
+    const group = new Container();
     const y = courseHeightAt(x, this.track.points);
     const gantry = new Graphics();
     gantry.position.set(x, y);
@@ -567,15 +570,22 @@ export class RoadLayer extends Container {
     text.scale.set(0.0125, -0.0125);
     text.position.set(x + 0.88, y + 4.94);
 
-    this.propsContainer.addChild(gantry, text);
+    group.addChild(gantry, text);
 
     // 3 refined, calm timing status LEDs
     for (let i = 0; i < 3; i += 1) {
       const lamp = new Graphics().circle(0, 0, 0.068).fill(accent);
       lamp.position.set(x + 0.42 + i * 0.46, y + 4.44);
-      this.propsContainer.addChild(lamp);
+      group.addChild(lamp);
       this.gantryBeacons.push({ lamp, phase: i * 1.1 });
     }
+    this.propsContainer.addChild(group);
+    return group;
+  }
+
+  /** 0..1: dims the START gantry (the track title covers that part of the screen at the start). */
+  setStartGantryAlpha(alpha: number): void {
+    if (this.startGantry) this.startGantry.alpha = Math.max(0, Math.min(1, alpha));
   }
 
   private addCheckpointMarker(x: number, label: string): void {
