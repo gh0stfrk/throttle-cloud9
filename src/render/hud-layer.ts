@@ -77,9 +77,6 @@ export class HudLayer extends Container {
   private readonly gearBg = new Graphics();
   private readonly gearValueText: Text;
 
-  // Optional F1 debug telemetry
-  private readonly debugPanel = new Graphics();
-  private readonly debugText: Text;
 
   // Skewed motorsport event callouts
   private readonly popupsContainer = new Container();
@@ -264,16 +261,6 @@ export class HudLayer extends Container {
       this.statusPillContainer,
     );
 
-    this.debugText = new Text({
-      text: '',
-      style: {
-        fill: DISPLAY.palette.white,
-        fontFamily: monoFont,
-        fontSize: 12,
-        fontWeight: '600',
-      },
-    });
-
     this.initSpeedLines();
     this.drawProgressMarker();
 
@@ -294,13 +281,9 @@ export class HudLayer extends Container {
       this.tachContainer,
       this.gearContainer,
       this.boostMeter,
-      this.debugPanel,
-      this.debugText,
       this.popupsContainer,
     );
 
-    this.debugPanel.visible = false;
-    this.debugText.visible = false;
   }
 
   setTrack(track: TrackDefinition): void {
@@ -366,7 +349,6 @@ export class HudLayer extends Container {
     snapshot: SimulationSnapshot,
     width: number,
     height: number,
-    debugVisible: boolean,
     dtSeconds: number,
     feel?: FeedbackFrameState,
     reduceCameraMotion = false,
@@ -521,20 +503,6 @@ export class HudLayer extends Container {
       this.updateStatusPill(snapshot.stalled, snapshot.wheelie, snapshot.nosie);
     }
 
-    // Optional F1 Debug panel
-    this.debugPanel.visible = debugVisible;
-    this.debugText.visible = debugVisible;
-    if (debugVisible) {
-      this.debugText.text = [
-        'DEBUG [F1]',
-        `SPD  ${(snapshot.speed * 3.6).toFixed(1)} km/h`,
-        `RPM  ${snapshot.rpm.toFixed(0)}`,
-        `GEAR G${snapshot.gear}  CLT ${(snapshot.clutch * 100).toFixed(0)}%`,
-        `LEAN ${snapshot.lean.toFixed(2)} rad`,
-        `GND  R:${snapshot.rearWheelGrounded ? '1' : '0'} F:${snapshot.frontWheelGrounded ? '1' : '0'}`,
-      ].join('\n');
-    }
-
     // Animate motorsport callout banners
     for (let i = this.popups.length - 1; i >= 0; i -= 1) {
       const p = this.popups[i];
@@ -656,14 +624,6 @@ export class HudLayer extends Container {
     this.lastLitSegments = -1;
     this.lastLitShiftLights = -1;
 
-    // Debug panel above tachometer
-    this.debugPanel.clear();
-    this.debugPanel
-      .rect(m.debugBlock.x, m.debugBlock.y, m.debugBlock.width, m.debugBlock.height)
-      .fill({ color: DISPLAY.palette.nightNavy, alpha: 0.86 })
-      .stroke({ color: DISPLAY.palette.blue, width: Math.max(1, 1.2 * s), alpha: 0.55 });
-    this.debugText.style.fontSize = Math.max(6, Math.round(11 * s));
-    this.debugText.position.set(m.debugBlock.x + 12 * s, m.debugBlock.y + 10 * s);
   }
 
   private drawScoreAccent(color: number): void {

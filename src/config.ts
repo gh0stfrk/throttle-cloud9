@@ -530,3 +530,26 @@ export const BOOST_FLAME_STYLE = {
 export const AUTO_STYLE = {
   accent: 0x00aeef,
 } as const;
+
+/** F1 debug / telemetry panel (drawing only). */
+export const DEBUG_PANEL = {
+  /** Panel width in 1920x1080 reference pixels; it scales with the HUD. */
+  width: 360,
+  /** Text and bars refresh this often, so numbers are readable and cheap. */
+  updateHz: 8,
+  /** Frames kept for FPS, 1% low and the frame-time graph. */
+  historyFrames: 240,
+  /** Frames shown in the graph. */
+  graphFrames: 120,
+  /** Browsers don't report the refresh rate, so it's estimated and snapped to one of these. */
+  commonRefreshRates: [30, 50, 60, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360] as const,
+  /** Snap when within this fraction of a common rate. */
+  refreshSnapTolerance: 0.04,
+  /** Gaps longer than this (tab hidden, breakpoint) are ignored. */
+  maxFrameMs: 250,
+  colors: {
+    good: 0x35ff7a,
+    warn: 0xffb547,
+    bad: 0xff2b3a,
+  },
+} as const;

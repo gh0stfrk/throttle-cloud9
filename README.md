@@ -103,7 +103,7 @@ On the start line, read the track and controls, then press READY (`Ctrl` on keyb
 | Open the second-screen live leaderboard | — | `2ND SCREEN` button in the bottom bar (mouse) |
 | Toggle adaptive music | — | `K` |
 | Reduced motion (disables shake, flashes & rumble) | — | `V` |
-| Physics & engine debug panel | — | `F1` |
+| Telemetry / debug panel: FPS, 1% low, estimated display refresh rate, frame-time graph, physics steps, engine, chassis and run data (works over the demo too) | — | `F1` |
 | Menu navigate / tabs / confirm / back | `D-pad` / `LS` · `LB`/`RB` · `A` · `B` | `Arrows` · `Enter` · `Esc` |
 
 > **Manual mode tip:** hold the clutch (`A` / `Space`), rev up, and ease the clutch out to launch — and keep the clutch pulled whenever shifting gears.
@@ -193,7 +193,7 @@ throttle-cloud9/
 │       ├── sponsors-detailed.json  Detailed background photo banner config (.png / .jpg)
 │       └── svg/                Brand logo, Auto sportbike, Manual cafe racer, rider & flames
 │
-├── tests/                      27 Vitest suites (144 tests, headless, no browser needed)
+├── tests/                      29 Vitest suites (153 tests, headless, no browser needed)
 ├── docs/                       Design, physics spec, build log, credits, screenshots & video script
 ├── blog/                       Project story write-up (`project-story.md`) & Devpost guide (`README.md`)
 ├── prompts/                    The step-by-step prompts used to build the game
@@ -237,7 +237,7 @@ flowchart LR
 npm test
 ```
 
-All **27 suites (144 tests)** run headlessly with Vitest:
+All **29 suites (153 tests)** run headlessly with Vitest:
 
 | Suite | What it proves |
 |---|---|
@@ -267,6 +267,8 @@ All **27 suites (144 tests)** run headlessly with Vitest:
 | `start-lights.test.ts` | READY step (nothing starts and no false start until the rider is ready), reds one by one then green, bike held on the line, false start +0.50 s (Auto throttle; Manual clutch release), reaction time, no lights in the demo, determinism, re-arm on restart |
 | `boost.test.ts` | Starts full, fires on the button in both modes, CHARGING when pressed early, boosted bike out-accelerates an identical one, meter gains (passive refill, clean landing, wheelie, redline upshift), no boost before green |
 | `ghost.test.ts` | Ghost recording rate, smooth replay, flip interpolation, only a higher score replaces the ghost (time breaks ties), rejects bad or old time-based saves, storage per track and mode, blocked storage, toggle saved |
+| `frame-stats.test.ts` | F1 panel FPS, frame time, 1% low, physics steps per frame, refresh-rate estimate on 60 / 144 Hz with dropped frames, snapping to common rates |
+| `render-pose.test.ts` | Bike drawn between physics steps (smooth on 144 Hz screens): blend, clamp, flips the short way, snap on respawn |
 | `run-summary.test.ts` | Results REACTION / FALSE START chip; boost meter hint (PRESS SHIFT / B, CHARGING) |
 
 ---

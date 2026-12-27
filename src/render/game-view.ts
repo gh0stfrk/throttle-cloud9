@@ -6,6 +6,9 @@ import type { Simulation, SimulationEvent, SimulationSnapshot } from '../sim/sim
 import type { InputDevice } from '../platform/gamepad-actions';
 import { BikeRig } from './bike-rig';
 import { sampleGhost, type GhostRun } from '../sim/ghost';
+import type { RenderPose } from './render-pose';
+import { DebugPanel, type DebugLoopInfo } from './debug-panel';
+import { computeHudLayout } from './hud-layout';
 import { ControlsHintLayer } from './controls-hint-layer';
 import { CameraController, type PredictedLanding } from './camera-controller';
 import { CelebrationLayer } from './celebration-layer';
@@ -38,6 +41,7 @@ export class GameView {
   private ghostEnabled = true;
   private hudVisible = true;
   private lastGhostX = 0;
+  private readonly debugPanel = new DebugPanel();
   private readonly hudLayer: HudLayer;
   private readonly simulation: Simulation;
   private readonly particles: DustParticle[] = [];
@@ -83,6 +87,8 @@ export class GameView {
       this.hudLayer,
       // Finish-line confetti and fireworks fall over everything.
       this.celebrationLayer,
+      // F1 telemetry sits on top of it all.
+      this.debugPanel,
     );
   }
 
@@ -145,17 +151,30 @@ export class GameView {
   }
 
   render(
-    snapshot: SimulationSnapshot,
+    rawSnapshot: SimulationSnapshot,
     debugVisible: boolean,
     dtSeconds: number,
     events: readonly SimulationEvent[] = [],
+    pose?: RenderPose,
+    debugInfo?: DebugLoopInfo,
   ): void {
     const width = this.app.renderer.screen.width;
     const height = this.app.renderer.screen.height;
     const clampedDt = Math.min(0.05, Math.max(0, dtSeconds));
 
-    const rearWheelPos = this.simulation.bike.rearWheel.getPosition();
-    const frontWheelPos = this.simulation.bike.frontWheel.getPosition();
+    // Draw the bike (and aim the camera) at the pose blended between physics steps, so a
+    // 144 Hz screen doesn't repeat frames. Without a pose, draw the latest step as-is.
+    const snapshot: SimulationSnapshot = pose
+      ? {
+          ...rawSnapshot,
+          position: { x: pose.x, y: pose.y },
+          angle: pose.angle,
+          rearWheelAngle: pose.rearWheelAngle,
+          frontWheelAngle: pose.frontWheelAngle,
+        }
+      : rawSnapshot;
+    const rearWheelPos = pose ? { x: pose.rearX, y: pose.rearY } : this.simulation.bike.rearWheel.getPosition();
+    const frontWheelPos = pose ? { x: pose.frontX, y: pose.frontY } : this.simulation.bike.frontWheel.getPosition();
 
     // Handle tiered game-feel feedback & visual particle bursts from simulation events
     if (events.length > 0) {
@@ -236,11 +255,34 @@ export class GameView {
       snapshot,
       width,
       height,
-      debugVisible,
       clampedDt,
       feel,
       this.feedback.isReducedMotion,
     );
+
+    // F1 telemetry: on the left under the score, also over the attract demo.
+    if (debugVisible || this.debugPanel.visible) {
+      const m = computeHudLayout(width, height);
+      // The demo's logo and LIVE DEMO caption sit a little lower than the score block.
+      const demoOffset = this.hudVisible ? 0 : 44 * m.scale;
+      this.debugPanel.layout(m.scoreBlock.x, m.scoreBlock.y + m.scoreBlock.height + 28 * m.scale + demoOffset, m.scale);
+    }
+    if (debugInfo) {
+      this.debugPanel.update(
+        rawSnapshot,
+        {
+          ...debugInfo,
+          rendererName: this.app.renderer.name,
+          canvasWidth: Math.round(width),
+          canvasHeight: Math.round(height),
+          resolution: this.app.renderer.resolution,
+        },
+        debugVisible,
+        clampedDt,
+      );
+    } else {
+      this.debugPanel.visible = false;
+    }
   }
 
   private updateGhost(snapshot: SimulationSnapshot, dtSeconds: number): void {

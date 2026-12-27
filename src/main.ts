@@ -14,6 +14,8 @@ import { InputController } from './platform/input';
 import { LeaderboardStore } from './platform/leaderboard';
 import { GhostStore, loadGhostEnabled, saveGhostEnabled } from './platform/ghost-store';
 import { GhostRecorder, type GhostRun } from './sim/ghost';
+import { blendRenderPose, captureRenderPose } from './render/render-pose';
+import { FrameStats } from './render/frame-stats';
 import { GameView } from './render/game-view';
 import { OverlayUI } from './render/overlay-ui';
 import { computeAttractPilotInput } from './sim/attract-pilot';
@@ -224,6 +226,12 @@ async function startGame(): Promise<void> {
   let debugVisible = false;
   let lastTime = 0;
   let accumulator = 0;
+  // F1 panel: FPS, frame time and the estimated display refresh rate (drawing only).
+  const frameStats = new FrameStats();
+  // Bike pose before / after the latest physics step, and the blend that gets drawn.
+  const prevPose = captureRenderPose(simulation);
+  const currPose = captureRenderPose(simulation);
+  const drawPose = captureRenderPose(simulation);
   let lastInput = inputController.readStepInput();
   let audioUnlocked = false;
   let audioUnlockPending = false;
@@ -372,6 +380,7 @@ async function startGame(): Promise<void> {
   const frame = (timestamp: number): void => {
     if (lastTime === 0) lastTime = timestamp;
     const frameDt = Math.max(0, (timestamp - lastTime) / 1000);
+    const frameIntervalMs = timestamp - lastTime;
     lastTime = timestamp;
 
     const padActions = inputController.readMenuActions(frameDt);
@@ -429,6 +438,8 @@ async function startGame(): Promise<void> {
     const frameEvents: SimulationEvent[] = [];
     let steps = 0;
     while (accumulator >= PHYSICS.stepSeconds && steps < PHYSICS.maxStepsPerFrame) {
+      // Pose before this step, for drawing between steps (render only).
+      captureRenderPose(simulation, prevPose);
       if (attract.isAttractMode) {
         lastInput = computeAttractPilotInput(simulation.getSnapshot(), simulation.track);
       } else {
@@ -555,6 +566,10 @@ async function startGame(): Promise<void> {
     }
 
     const snapshot = simulation.getSnapshot();
+    // How far into the next physics step the screen is: blend the drawn bike that far.
+    // (blendRenderPose clamps it to 0..1, e.g. after a capped catch-up frame).
+    captureRenderPose(simulation, currPose);
+    blendRenderPose(prevPose, currPose, accumulator / PHYSICS.stepSeconds, drawPose);
     if (attract.isAttractMode) {
       const demo = attract.updateDemoRun(frameDt, snapshot.runStatus, snapshot.speed);
       if (demo.shouldCycleTrack) {
@@ -627,7 +642,13 @@ async function startGame(): Promise<void> {
       paused: overlay.isOpen() || attract.isAttractMode,
       reducedMotion: view.isReducedMotion,
     });
-    view.render(snapshot, debugVisible, frameDt, frameEvents);
+    frameStats.record(frameIntervalMs, steps);
+    view.render(snapshot, debugVisible, frameDt, frameEvents, drawPose, {
+      stats: frameStats,
+      blendAlpha: Math.max(0, Math.min(1, accumulator / PHYSICS.stepSeconds)),
+      throttle: lastInput.throttle,
+      brake: lastInput.brake,
+    });
     app.renderer.render(app.stage);
     requestAnimationFrame(frame);
   };

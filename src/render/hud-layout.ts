@@ -29,7 +29,6 @@ export interface HudLayoutMetrics {
   readonly gearCenterX: number;
   readonly gearCenterY: number;
   /** Debug panel anchor (above tachometer when F1 is enabled). */
-  readonly debugBlock: HudRect;
 }
 
 export interface TachSegmentGeometry {
@@ -113,14 +112,6 @@ export function computeHudLayout(width: number, height: number): HudLayoutMetric
   const gearCenterX = Math.round(tachCenterX + tachOuterRadius * 0.64);
   const gearCenterY = Math.round(tachCenterY + tachOuterRadius * 0.30);
 
-  const debugW = Math.round(210 * scale);
-  const debugH = Math.round(138 * scale);
-  const debugBlock: HudRect = {
-    x: safeRight - debugW,
-    y: Math.max(timerBlock.y + timerBlock.height + 14, tachBounds.y - debugH - 16),
-    width: debugW,
-    height: debugH,
-  };
 
   return {
     scale,
@@ -138,7 +129,6 @@ export function computeHudLayout(width: number, height: number): HudLayoutMetric
     tachBounds,
     gearCenterX,
     gearCenterY,
-    debugBlock,
   };
 }
 
