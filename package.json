@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "broll": "node scripts/broll/record.mjs",
+    "broll:check": "node scripts/broll/check.mjs"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^5.3.1",

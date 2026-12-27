@@ -6,6 +6,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import './board.css';
 import brandLogoUrl from '../assets/svg/brand-logo.svg';
 import { LeaderboardStore } from '../platform/leaderboard';
+import { getLocalSaveNotice } from '../render/local-save-notice';
 import { buildBoardTabs, nextTabIndex, rotationProgress, type BoardColumn, type BoardTab } from './board-model';
 
 /**
@@ -46,7 +47,7 @@ root.innerHTML = `
   <footer class="sb-footer">
     <span>UPDATES LIVE</span>
     <span class="sb-footer-sep"></span>
-    <span>RACE AT THE BOOTH TO GET ON THE BOARD</span>
+    <span>${escapeHtml(getLocalSaveNotice('board') ?? 'RACE AT THE BOOTH TO GET ON THE BOARD')}</span>
   </footer>
 `;
 

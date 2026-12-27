@@ -2238,3 +2238,47 @@ canvas {
 .rl-mini-trigger-screen {
   padding-left: 8px;
 }
+
+/* ── Local-save notice (website build: no server, see LOCAL_SAVE_NOTICE) ──── */
+.rl-local-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #8fb4d8;
+  font: 700 10px/1.3 'JetBrains Mono', monospace;
+  letter-spacing: 0.8px;
+  text-align: center;
+}
+
+.rl-local-note-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #56d4ff;
+  box-shadow: 0 0 6px rgba(0, 174, 239, 0.8);
+}
+
+.rl-local-note-leaderboard {
+  margin-top: 12px;
+}
+
+.rl-local-note-results {
+  margin-top: 10px;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.rl-local-note-attract {
+  gap: calc(7px * var(--rl-attract-scale));
+  font-size: calc(9px * var(--rl-attract-type));
+  letter-spacing: calc(1.2px * var(--rl-attract-type));
+  color: #a9c6e2;
+  text-shadow: var(--rl-attract-text-shadow);
+}
+
+.rl-local-note-attract .rl-local-note-dot {
+  width: calc(5px * var(--rl-attract-type));
+  height: calc(5px * var(--rl-attract-type));
+}

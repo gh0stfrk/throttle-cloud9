@@ -1,37 +1,99 @@
 {
-  "browser": "Edg/159.0.4402.72",
+  "browser": "Chrome/159.0.8154.113",
   "viewport": [
-    1600,
-    900
+    1920,
+    1080
   ],
   "target": "dist:dist",
   "captured": [
     {
-      "name": "01-start-grid",
-      "file": "01-start-grid.png",
-      "bytes": 130103
+      "name": "01-attract-demo",
+      "file": "01-attract-demo.png",
+      "bytes": 281447
     },
     {
-      "name": "02-high-speed-action",
-      "file": "02-high-speed-action.png",
-      "bytes": 121939
+      "name": "02-track-select",
+      "file": "02-track-select.png",
+      "bytes": 739315
     },
     {
-      "name": "03-skyline-jump-airborne",
-      "file": "03-skyline-jump-airborne.png",
-      "bytes": 135220
+      "name": "03-ready-screen",
+      "file": "03-ready-screen.png",
+      "bytes": 350162
     },
     {
-      "name": "04-track-select",
-      "file": "04-track-select.png",
-      "bytes": 491132
+      "name": "04-start-lights",
+      "file": "04-start-lights.png",
+      "bytes": 324583
     },
     {
-      "name": "05-leaderboard",
-      "file": "05-leaderboard.png",
-      "bytes": 492026
+      "name": "05-boost",
+      "file": "05-boost.png",
+      "bytes": 295216
+    },
+    {
+      "name": "06-finish-celebration",
+      "file": "06-finish-celebration.png",
+      "bytes": 164830
+    },
+    {
+      "name": "07-results",
+      "file": "07-results.png",
+      "bytes": 785793
+    },
+    {
+      "name": "08-name-entry-keyboard",
+      "file": "08-name-entry-keyboard.png",
+      "bytes": 657781
+    },
+    {
+      "name": "09-racing-the-ghost",
+      "file": "09-racing-the-ghost.png",
+      "bytes": 147864
+    },
+    {
+      "name": "10-pause-menu",
+      "file": "10-pause-menu.png",
+      "bytes": 674093
+    },
+    {
+      "name": "13-telemetry-f1",
+      "file": "13-telemetry-f1.png",
+      "bytes": 194409
+    },
+    {
+      "name": "14-leaderboard",
+      "file": "14-leaderboard.png",
+      "bytes": 654239
+    },
+    {
+      "name": "15-manual-mode-ready",
+      "file": "15-manual-mode-ready.png",
+      "bytes": 348187
+    },
+    {
+      "name": "16-crash",
+      "file": "16-crash.png",
+      "bytes": 147387
+    },
+    {
+      "name": "12-neon-loop",
+      "file": "12-neon-loop.png",
+      "bytes": 169817
+    },
+    {
+      "name": "11-big-air-mega-ramp",
+      "file": "11-big-air-mega-ramp.png",
+      "bytes": 130800
+    },
+    {
+      "name": "17-second-screen-board",
+      "file": "17-second-screen-board.png",
+      "bytes": 642210
     }
   ],
+  "missed": [],
+  "stoppedEarly": null,
   "pageErrors": [],
   "consoleErrors": []
 }

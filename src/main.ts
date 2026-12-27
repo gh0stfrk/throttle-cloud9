@@ -653,6 +653,18 @@ async function startGame(): Promise<void> {
     requestAnimationFrame(frame);
   };
 
+  // B-roll recording hook (scripts/broll/record.mjs), only with ?broll in the URL. Read-only:
+  // the recorder drives the game through a virtual controller, like a player would.
+  if (new URLSearchParams(window.location.search).has('broll')) {
+    (window as unknown as { __broll: unknown }).__broll = {
+      snapshot: () => simulation.getSnapshot(),
+      pilot: () => computeAttractPilotInput(simulation.getSnapshot(), simulation.track),
+      isAttract: () => attract.isAttractMode,
+      screen: () => overlay.currentScreen,
+      waitingForReady: () => simulation.isWaitingForReady,
+    };
+  }
+
   requestAnimationFrame(frame);
 }
 

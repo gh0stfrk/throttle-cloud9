@@ -284,7 +284,7 @@ All **29 suites (153 tests)** run headlessly with Vitest:
 | [`docs/SPONSORS.md`](docs/SPONSORS.md) | How to swap in made-up or real sponsors (config, board generator, rules) |
 | [`docs/CREDITS.md`](docs/CREDITS.md) | Third-party material, bundled fonts, placeholder banners and licenses |
 | [`docs/YOUTUBE_SCRIPT.md`](docs/YOUTUBE_SCRIPT.md) | Timed 3-minute demo video script, shot list and recording checklist |
-| [`docs/screenshots/`](docs/screenshots) | Headless-captured 1600×900 gameplay & UI screenshots plus `docs/devpost-thumbnail.png` |
+| [`docs/screenshots/`](docs/screenshots) | Headless-captured 1920×1080 screenshots of every screen (`node scripts/broll/screenshots.mjs` after `npm run build`) plus `docs/devpost-thumbnail.png` |
 | [`blog/project-story.md`](blog/project-story.md) | Full hackathon build story with WebStorm / Air / Junie workflow screenshots |
 | [`blog/README.md`](blog/README.md) | Devpost submission answers, testing instructions & methodology write-up |
 | [`prompts/1-…8-*.md`](prompts) | The eight build stages, from riding to submission |

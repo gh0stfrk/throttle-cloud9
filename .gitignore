@@ -2,3 +2,5 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+# B-roll video output (scripts/broll/record.mjs)
+recordings/

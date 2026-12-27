@@ -9,6 +9,7 @@ import {
   type AssetDefinition,
   type AssetId,
 } from './manifest';
+import { resolvePublicPath } from './public-path';
 
 export class GameAssets {
   private readonly textures: Record<AssetId, Texture>;
@@ -114,10 +115,11 @@ export async function loadGameAssets(): Promise<GameAssets> {
     }),
     ...DETAILED_SPONSORS.banners.map(async (banner) => {
       if (!banner.image) return;
+      const url = resolvePublicPath(banner.image, import.meta.env.BASE_URL);
       try {
-        const texture = await Assets.load<Texture>(banner.image);
+        const texture = await Assets.load<Texture>(url);
         bannerTextures.set(banner.id, texture);
-        cacheKeys.push(banner.image);
+        cacheKeys.push(url);
       } catch {
         // If a custom sponsor banner image is missing or unreadable, fall back cleanly to vector signage.
       }

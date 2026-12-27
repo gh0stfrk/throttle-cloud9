@@ -1,0 +1,57 @@
+# Builds the game and publishes it to GitHub Pages at https://<user>.github.io/<repo>/
+# Deploys ONLY from the deploy-github-pages branch (the website build, which shows the
+# "saved only in this browser" notice). main stays the booth build and never deploys.
+# Needs Settings > Pages > Source set to "GitHub Actions", and deploy-github-pages allowed
+# under Settings > Environments > github-pages > Deployment branches.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [deploy-github-pages]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer push replaces a queued one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # A manual run started from any other branch is skipped.
+    if: github.ref == 'refs/heads/deploy-github-pages'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      # Pages serves the site from /<repo>/, so assets and the second screen need that base.
+      - run: npm run build -- --base=/${{ github.event.repository.name }}/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

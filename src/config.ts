@@ -462,6 +462,20 @@ export const SECOND_SCREEN = {
   windowFeatures: 'popup,width=1280,height=720',
 } as const;
 
+/**
+ * Website build (GitHub Pages, branch deploy-github-pages): there is no server, so the
+ * leaderboard and ghost runs live only in each visitor's localStorage. This says so on the
+ * front screen, the Top 5 board, the results screen and the second screen.
+ * Set `enabled` to false for a booth build that doesn't need it.
+ */
+export const LOCAL_SAVE_NOTICE = {
+  enabled: true,
+  /** Front screen, Top 5 board and second screen. */
+  full: 'SCORES AND GHOST RUNS ARE SAVED ONLY IN THIS BROWSER',
+  /** Results screen, next to the name entry. */
+  results: 'YOUR SCORE AND GHOST ARE SAVED ONLY IN THIS BROWSER',
+} as const;
+
 /** Finish-line celebration: confetti cannons + fireworks with firecracker crackle. Visual only. */
 export const CELEBRATION = {
   /** Wait this long after crossing the line before the results screen covers the show. */

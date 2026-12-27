@@ -16,6 +16,7 @@ import {
   type LeaderboardStore,
 } from '../platform/leaderboard';
 import { computeModalFitScale, computeUiScale, LEADERBOARD_DISPLAY_LIMIT } from './modal-layout';
+import { localSaveNoticeHtml } from './local-save-notice';
 import {
   applyOskKey,
   DEFAULT_OSK_CURSOR,
@@ -1000,6 +1001,7 @@ export class OverlayUI {
           </div>
           <div class="rl-attract-sponsors">${sponsorsHtml}</div>
         </div>
+        ${localSaveNoticeHtml('attract')}
       </div>
     `;
     this.fitAttractLayer();
@@ -1265,6 +1267,7 @@ export class OverlayUI {
           <div class="rl-tabs-group rl-mode-switch">${modeTabs}</div>
         </div>
         ${renderLeaderboardTowerHtml(entries, null, 'full')}
+        ${localSaveNoticeHtml('leaderboard')}
         <div class="rl-modal-hints">
           <span><kbd>${this.keyHint('← / →', 'LB / RB')}</kbd> TRACK</span>
           <span><kbd>${this.keyHint('M', 'Y')}</kbd> MODE</span>
@@ -1541,6 +1544,7 @@ export class OverlayUI {
               <span class="rl-section-meta">${getModeLabel(snap.mode)}</span>
             </div>
             ${renderLeaderboardTowerHtml(entries, this.submittedEntryId, 'compact')}
+            ${localSaveNoticeHtml('results')}
           </div>
         </div>
 
