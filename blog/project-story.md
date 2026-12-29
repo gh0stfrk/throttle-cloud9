@@ -33,6 +33,8 @@ It was built for a booth, so it acts like one. When nobody is playing, a live de
 
 It works with Xbox, PlayStation and Switch Pro controllers, menus included, or with just a keyboard. Once it's loaded, it doesn't need the internet at all.
 
+**You can play it right now at [gh0stfrk.github.io/throttle-cloud9](https://gh0stfrk.github.io/throttle-cloud9/).** There's no server behind it, so your scores and your ghost are saved only in your own browser, and the game says so on the front screen and next to the leaderboard.
+
 One thing I'd ask: **play it with the sound on.** There isn't a single audio file in the game. The engine, the exhaust pops, the clutch, the fireworks, the wind and the synthwave soundtrack are all generated live by code while you ride.
 
 ## How I built it
@@ -40,6 +42,10 @@ One thing I'd ask: **play it with the sound on.** There isn't a single audio fil
 The game is written in TypeScript, with PixiJS drawing everything and Planck.js handling the physics. The art is all SVG and code, including both bikes, the rider and the exhaust flames.
 
 The decision that helped me most was keeping the physics completely separate from the graphics. The simulation runs 120 times a second and has no idea a screen exists. That means I can test the bike without opening the game, and the same inputs always give the same run. Even the random pause before the start lights comes from outside the simulation, so the bike itself never gets a random number.
+
+There are two builds. The booth build stays on `main` and runs from a laptop with no internet. The website build lives on its own branch, and every push to it runs the tests, builds the game and publishes it to GitHub Pages. Putting it in a subfolder broke the sponsor boards at first, because their images pointed at the root of the site, so now every file path goes through the site's base address, and a test checks it.
+
+Even the screenshots and video clips for this page came from code. A script opens the game in a headless browser at 1920x1080, plugs in a virtual controller, lets the demo autopilot ride, and waits for moments like the start lights, a loop or a crash before it takes the shot. When the game changes, I run it again instead of chasing a good frame by hand.
 
 ### Working with AI
 
@@ -86,9 +92,9 @@ I write software for a living, but I had never made a game before. It showed.
 
 I made a game! My first one, in a little over a week, and I enjoy playing it.
 
-I'm also proud of what's underneath. There are 153 automated tests covering everything from gear shifts and start lights to camera framing and the ghost rider. They let me keep changing things without being scared of breaking the bike.
+I'm also proud of what's underneath. There are 162 automated tests covering everything from gear shifts and start lights to camera framing and the ghost rider. They let me keep changing things without being scared of breaking the bike.
 
-It's ready for a real booth: a self-running demo, a leaderboard for a second screen, a pause menu, a volume slider, an on-screen keyboard for names, and protection against a player who wanders off halfway through.
+It's ready for a real booth: a self-running demo, a leaderboard for a second screen, a pause menu, a volume slider, an on-screen keyboard for names, and protection against a player who wanders off halfway through. And anyone can play it online, not just people at the booth.
 
 And I'm a little attached to the THROTTLE logo, which is made out of tyre tread.
 
